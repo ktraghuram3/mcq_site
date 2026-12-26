@@ -1,0 +1,6 @@
+{
+  "name": "ClassTurn MCQ — All-India Exam Portal",
+  "description": "Free Indian competitive exam MCQ test portal in the ClassTurn theme with CBT mock tests across UPSC, JEE, NEET, GATE, SSC, Banking, Railways, CAT, CLAT, and a commercially free open-license MCQ dataset directory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
