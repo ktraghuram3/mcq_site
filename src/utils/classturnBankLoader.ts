@@ -1,4 +1,62 @@
-import type { ExamCategoryId, ExamTrack, McqMedia, McqQuestion } from '../types/portal';
+import type {
+  BloomsLevel,
+  Difficulty,
+  DifficultyTier,
+  ExamCategoryId,
+  ExamTrack,
+  McqMedia,
+  McqQuestion,
+} from '../types/portal';
+
+const INLINE_HTML_RE = /<\/?(?:strong|b|i|em|u|span|br)\b[^>]*>/gi;
+const BLOOMS_NORM: Record<string, BloomsLevel> = {
+  remember: 'Remember',
+  understand: 'Understand',
+  apply: 'Apply',
+  analyze: 'Analyze',
+  analyse: 'Analyze',
+  evaluate: 'Evaluate',
+  create: 'Create',
+};
+
+function stripInlineHtml(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw
+    .replace(INLINE_HTML_RE, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&rarr;/g, '→');
+}
+
+function normalizeBlooms(
+  rawBloom: string | undefined,
+  rawDiff: string | undefined
+): { difficultyTier: DifficultyTier; bloomsLevel: BloomsLevel; difficulty: Difficulty } {
+  const bCore = String(rawBloom || '')
+    .trim()
+    .replace(/^L[1-6]\s*[-:]\s*/i, '')
+    .toLowerCase();
+  const bloomsLevel: BloomsLevel = BLOOMS_NORM[bCore] ?? 'Understand';
+  const dLow = String(rawDiff || '').trim().toLowerCase();
+  const difficultyTier: DifficultyTier =
+    dLow === 'easy'
+      ? 'Easy'
+      : dLow === 'hard'
+      ? 'Hard'
+      : dLow === 'medium'
+      ? 'Medium'
+      : bloomsLevel === 'Remember' || bloomsLevel === 'Understand'
+      ? 'Easy'
+      : bloomsLevel === 'Evaluate' || bloomsLevel === 'Create'
+      ? 'Hard'
+      : 'Medium';
+  const difficulty: Difficulty =
+    difficultyTier === 'Easy' ? 'Foundation' : difficultyTier === 'Hard' ? 'Advanced' : 'Standard';
+  return { difficultyTier, bloomsLevel, difficulty };
+}
 
 export interface BankChapterSummary {
   chapterNo: number;
@@ -170,6 +228,40 @@ export async function loadClassturnPreparedBank(): Promise<LoadedClassturnBank> 
           );
 
         const chCode = `CH${String(raw.chapterNo ?? 0).padStart(2, '0')}`;
+        const norm = normalizeBlooms(raw.bloomsLevel, raw.difficultyTier);
+        const cleanOptions: [string, string, string, string] = [
+          stripInlineHtml(raw.options[0]),
+          stripInlineHtml(raw.options[1]),
+          stripInlineHtml(raw.options[2]),
+          stripInlineHtml(raw.options[3]),
+        ];
+        const cleanOptExp: [string, string, string, string] | undefined = raw.optionExplanations
+          ? [
+              stripInlineHtml(raw.optionExplanations[0]),
+              stripInlineHtml(raw.optionExplanations[1]),
+              stripInlineHtml(raw.optionExplanations[2]),
+              stripInlineHtml(raw.optionExplanations[3]),
+            ]
+          : undefined;
+        const cleanHi = raw.bilingualHi
+          ? {
+              question: stripInlineHtml(raw.bilingualHi.question),
+              options: raw.bilingualHi.options
+                ? ([
+                    stripInlineHtml(raw.bilingualHi.options[0]),
+                    stripInlineHtml(raw.bilingualHi.options[1]),
+                    stripInlineHtml(raw.bilingualHi.options[2]),
+                    stripInlineHtml(raw.bilingualHi.options[3]),
+                  ] as [string, string, string, string])
+                : undefined,
+              passageBody: raw.bilingualHi.passageBody
+                ? stripInlineHtml(raw.bilingualHi.passageBody)
+                : undefined,
+              explanation: raw.bilingualHi.explanation
+                ? stripInlineHtml(raw.bilingualHi.explanation)
+                : undefined,
+            }
+          : undefined;
         const q: McqQuestion = {
           id: raw.id,
           categoryId: raw.categoryId || book.categoryId,
@@ -178,25 +270,25 @@ export async function loadClassturnPreparedBank(): Promise<LoadedClassturnBank> 
           branch: raw.branch || book.branch,
           subject: raw.subject || book.subject,
           topic: raw.topic,
-          difficulty: raw.difficulty,
-          difficultyTier: raw.difficultyTier,
-          bloomsLevel: raw.bloomsLevel,
+          difficulty: norm.difficulty,
+          difficultyTier: norm.difficultyTier,
+          bloomsLevel: norm.bloomsLevel,
           pyq: raw.pyq,
           format: raw.format,
-          question: raw.question,
+          question: stripInlineHtml(raw.question),
           questionMedia,
           passage: raw.passage,
           assertionReason: raw.assertionReason,
           matchPairs: raw.matchPairs,
-          options: raw.options,
+          options: cleanOptions,
           optionMedia: raw.optionMedia,
           correctIndex: raw.correctIndex,
           correctIndices: raw.correctIndices,
           numericalAnswer: raw.numericalAnswer,
-          explanation: raw.explanation,
-          optionExplanations: raw.optionExplanations,
+          explanation: stripInlineHtml(raw.explanation),
+          optionExplanations: cleanOptExp,
           explanationMedia,
-          bilingualHi: raw.bilingualHi,
+          bilingualHi: cleanHi,
           sourceAttribution: raw.sourceAttribution,
           license: raw.license,
           blindVerified: raw.blindVerified,
