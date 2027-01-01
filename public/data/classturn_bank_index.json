@@ -1,0 +1,55 @@
+{
+  "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
+  "updatedAt": "2027-01-01T17:37:28+00:00",
+  "totalBooks": 1,
+  "totalQuestions": 147,
+  "totalUniqueSvgs": 22,
+  "books": [
+    {
+      "subjectId": "SUB_SCH_C12_BIOLOGY",
+      "slug": "ncert-class12-biology",
+      "title": "NCERT Class 12 Biology",
+      "categoryId": "medical",
+      "secondaryCategoryIds": [
+        "school-foundation"
+      ],
+      "branch": "Botany & Zoology (NEET UG / Class 12)",
+      "subject": "Biology",
+      "examTags": [
+        "NEET UG",
+        "CBSE Class 12",
+        "CUET UG"
+      ],
+      "markingScheme": {
+        "correctMarks": 4,
+        "wrongPenalty": 1,
+        "label": "+4 / -1"
+      },
+      "totalQuestions": 147,
+      "totalChunksCompleted": 19,
+      "totalChunksInBook": 175,
+      "totalUniqueSvgs": 22,
+      "blindVerifiedCount": 147,
+      "chapters": [
+        {
+          "chapterNo": 0,
+          "chapterCode": "CH00",
+          "chapterTitle": "CH00: Unit Introductions & Scientist Biographies",
+          "questionCount": 8,
+          "svgCount": 0,
+          "chunkCount": 1
+        },
+        {
+          "chapterNo": 1,
+          "chapterCode": "CH01",
+          "chapterTitle": "CH01: Sexual Reproduction In Flowering Plants",
+          "questionCount": 139,
+          "svgCount": 22,
+          "chunkCount": 18
+        }
+      ],
+      "dataUrl": "./data/books/SUB_SCH_C12_BIOLOGY.json",
+      "svgsUrl": "./data/svgs/SUB_SCH_C12_BIOLOGY.json"
+    }
+  ]
+}

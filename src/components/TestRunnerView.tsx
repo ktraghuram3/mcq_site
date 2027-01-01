@@ -567,6 +567,22 @@ export function TestRunnerView({
                     <span className="font-mono-tabular text-[#1C1E21]">
                       Time on Q: {formatTimer(currentQuestionSeconds)}
                     </span>
+                    {currentQuestion.blindVerified && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F0F2F5] border border-[#CED0D4] text-[11px] font-semibold text-[#167C73]">
+                          ✓ Blind-Verified
+                        </span>
+                      </>
+                    )}
+                    {currentQuestion.chapterTitle && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-[#65676B]">
+                          {currentQuestion.chapterTitle}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -1097,6 +1113,13 @@ export function TestRunnerView({
                     {currentQuestion.explanationMedia && (
                       <div className="mt-3">
                         <McqVisualMedia media={currentQuestion.explanationMedia} />
+                      </div>
+                    )}
+
+                    {currentQuestion.verifiedEvidenceQuote && (
+                      <div className="pt-2.5 border-t border-[#E4E6EB] text-xs text-[#65676B]">
+                        <strong className="text-[#167C73] mr-1">✓ Verified Evidence Citation:</strong>
+                        <span>&ldquo;{currentQuestion.verifiedEvidenceQuote}&rdquo;</span>
                       </div>
                     )}
                   </div>

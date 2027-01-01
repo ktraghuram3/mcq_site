@@ -495,3 +495,184 @@ export function createBulkImportedBatchPayload(params: {
     questions: params.questions.map(toUniformMcqRecord),
   };
 }
+
+function safeJsonParse<T>(raw: unknown): T | undefined {
+  if (raw === null || raw === undefined || raw === '') return undefined;
+  if (typeof raw === 'object') return raw as T;
+  if (typeof raw !== 'string') return undefined;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Parses ClassTurn 73-field v3.1_CLASSTURN_SUPREME JSON / JSONL records
+ * (with inline copyright-free SVGs, per-option rationales, Hindi bilingual content,
+ * MSQ/NAT/Assertion-Reason/Match blocks, and blind-solver verification metadata).
+ */
+export function parseClassturn73FieldRecords(input: string): McqQuestion[] {
+  const trimmed = input.trim();
+  if (!trimmed) return [];
+  let rows: Record<string, unknown>[] = [];
+  if (trimmed.startsWith('[')) {
+    const arr = safeJsonParse<unknown[]>(trimmed);
+    if (Array.isArray(arr)) {
+      rows = arr.filter((x): x is Record<string, unknown> => Boolean(x && typeof x === 'object'));
+    }
+  } else {
+    for (const line of trimmed.split(/\r?\n/)) {
+      const s = line.trim();
+      if (!s) continue;
+      const obj = safeJsonParse<Record<string, unknown>>(s);
+      if (obj) rows.push(obj);
+    }
+  }
+
+  const letterToIdx = (v: unknown): 0 | 1 | 2 | 3 => {
+    const ch = String(v ?? 'A').trim().toUpperCase().slice(0, 1);
+    const i = ['A', 'B', 'C', 'D'].indexOf(ch);
+    return (i >= 0 ? i : 0) as 0 | 1 | 2 | 3;
+  };
+
+  const out: McqQuestion[] = [];
+  for (const r of rows) {
+    const id = String(r.question_id || r.id || '').trim();
+    const qText = String(r.question_text || r.question || '').trim();
+    if (!id || !qText) continue;
+
+    const options: [string, string, string, string] = [
+      String(r.option_a ?? ''),
+      String(r.option_b ?? ''),
+      String(r.option_c ?? ''),
+      String(r.option_d ?? ''),
+    ];
+    const qSvg = String(r.question_diagram_svg || '').trim();
+    const eSvg = String(r.explanation_diagram_svg || '').trim();
+    const diagId = String(r.diagram_id || '').trim() || undefined;
+    const labelMode = String(r.label_mode || '').trim() || undefined;
+    const refObj = safeJsonParse<Record<string, unknown>>(r.reference_json);
+    const rawFmt = String(r.format || 'mcq').trim().toLowerCase();
+    const format = (
+      ['mcq', 'msq', 'nat', 'assertion-reason', 'passage', 'match'].includes(rawFmt) ? rawFmt : 'mcq'
+    ) as McqQuestion['format'];
+    const diffRaw = String(r.difficulty_level || r.difficulty || 'Standard').toLowerCase();
+    const difficultyTier: DifficultyTier = diffRaw.includes('hard')
+      ? 'Hard'
+      : diffRaw.includes('easy')
+      ? 'Easy'
+      : 'Medium';
+    const difficulty: Difficulty =
+      difficultyTier === 'Hard' ? 'Advanced' : difficultyTier === 'Easy' ? 'Foundation' : 'Standard';
+    const bloomsMap: Record<string, BloomsLevel> = {
+      remember: 'Remember',
+      understand: 'Understand',
+      apply: 'Apply',
+      analyze: 'Analyze',
+      analyse: 'Analyze',
+      evaluate: 'Evaluate',
+      create: 'Create',
+    };
+    const bloomsLevel =
+      bloomsMap[String(r.bloom_level || '').trim().toLowerCase()] ?? 'Understand';
+
+    const optExpObj = safeJsonParse<Record<string, string> | string[]>(r.option_explanations_json);
+    let optionExplanations: [string, string, string, string] | undefined;
+    if (Array.isArray(optExpObj) && optExpObj.length === 4) {
+      optionExplanations = [
+        String(optExpObj[0] ?? ''),
+        String(optExpObj[1] ?? ''),
+        String(optExpObj[2] ?? ''),
+        String(optExpObj[3] ?? ''),
+      ];
+    } else if (optExpObj && typeof optExpObj === 'object') {
+      const m = optExpObj as Record<string, string>;
+      optionExplanations = [
+        String(m.A ?? m.a ?? ''),
+        String(m.B ?? m.b ?? ''),
+        String(m.C ?? m.c ?? ''),
+        String(m.D ?? m.d ?? ''),
+      ];
+    }
+
+    const rawHi = safeJsonParse<Record<string, unknown>>(r.bilingual_hi_json);
+    const bilingualHi = rawHi
+      ? {
+          question: String(rawHi.question || rawHi.stem || ''),
+          options: Array.isArray(rawHi.options) && rawHi.options.length === 4
+            ? [
+                String(rawHi.options[0]),
+                String(rawHi.options[1]),
+                String(rawHi.options[2]),
+                String(rawHi.options[3]),
+              ] as [string, string, string, string]
+            : undefined,
+          explanation: rawHi.explanation ? String(rawHi.explanation) : undefined,
+        }
+      : undefined;
+
+    const rawCorrectOpts = safeJsonParse<string[] | number[]>(r.correct_options_json);
+    const correctIndices = Array.isArray(rawCorrectOpts)
+      ? rawCorrectOpts.map((x) => (typeof x === 'number' ? x : letterToIdx(x)))
+      : undefined;
+
+    out.push({
+      id,
+      categoryId: (String(r.category_id || 'medical') as ExamCategoryId),
+      examId: String(r.exam_id || 'ct-imported-73field'),
+      examName: String(r.book_title || r.exam_name || 'ClassTurn Verified Bank'),
+      branch: String(r.branch || r.stream || 'NCERT & Competitive'),
+      subject: String(r.subject_name || r.subject || 'General Science'),
+      topic: String(r.topic_name || r.topic || 'Core Concept'),
+      difficulty,
+      difficultyTier,
+      bloomsLevel,
+      format,
+      pyq: { askedPreviously: Boolean(r.pyq_flag) },
+      question: qText,
+      questionMedia: qSvg
+        ? {
+            type: 'inline-svg',
+            svg: qSvg,
+            alt: String(r.question_diagram_caption || r.topic_name || 'Original ClassTurn SVG'),
+            caption: r.question_diagram_caption ? String(r.question_diagram_caption) : undefined,
+            diagramId: diagId,
+            labelMode,
+          }
+        : undefined,
+      assertionReason: safeJsonParse(r.assertion_reason_json),
+      matchPairs: safeJsonParse(r.match_pairs_json),
+      options,
+      correctIndex: letterToIdx(r.correct_option),
+      correctIndices,
+      numericalAnswer: safeJsonParse(r.numerical_answer_json),
+      explanation: String(r.detailed_explanation || r.explanation || ''),
+      optionExplanations,
+      explanationMedia: eSvg
+        ? {
+            type: 'inline-svg',
+            svg: eSvg,
+            alt: String(r.explanation_diagram_caption || r.topic_name || 'Solution SVG Diagram'),
+            caption: r.explanation_diagram_caption ? String(r.explanation_diagram_caption) : undefined,
+            diagramId: diagId,
+            labelMode: 'annotated',
+          }
+        : undefined,
+      bilingualHi,
+      sourceAttribution: String(r.source_attribution || 'ClassTurn Original Verified Bank'),
+      license: String(r.license || 'CC-BY 4.0'),
+      blindVerified: Boolean(refObj?.blind_solver_verified ?? r.blind_solver_verified),
+      bookTitle: r.book_title ? String(r.book_title) : undefined,
+      chapterTitle: r.chapter_title ? String(r.chapter_title) : undefined,
+      chapterNo: typeof r.chapter_no === 'number' ? r.chapter_no : undefined,
+      chunkId: r.chunk_id ? String(r.chunk_id) : undefined,
+      diagramId: diagId,
+      schemaVersion: String(r.schema_version || 'v3.1_CLASSTURN_SUPREME'),
+      verifiedEvidenceQuote: refObj?.verbatim_evidence_quote
+        ? String(refObj.verbatim_evidence_quote)
+        : undefined,
+    });
+  }
+  return out;
+}

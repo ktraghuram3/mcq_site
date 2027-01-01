@@ -44,6 +44,11 @@ import {
 } from './utils/erpBridge';
 import { buildAllUniformExamBatches, fromUniformMcqRecord } from './utils/uniformBatch';
 import {
+  loadClassturnPreparedBank,
+  type BankBookSummary,
+  type ClassturnBankIndex,
+} from './utils/classturnBankLoader';
+import {
   clearGoogleAccessToken,
   initGoogleAuth,
   signInWithGoogleDrive,
@@ -117,6 +122,40 @@ export default function App() {
   const [driveUser, setDriveUser] = useState<User | null>(null);
   const [driveToken, setDriveToken] = useState<string | null>(null);
   const [liveBatches, setLiveBatches] = useState<UniformMcqBatchPayload[]>([]);
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      const t = localStorage.getItem('ct_theme') || localStorage.getItem('classturn_theme');
+      return t === 'dark';
+    } catch {
+      return false;
+    }
+  });
+  const [preparedBankIndex, setPreparedBankIndex] = useState<ClassturnBankIndex | null>(null);
+  const [preparedQuestions, setPreparedQuestions] = useState<McqQuestion[]>([]);
+  const [preparedTracks, setPreparedTracks] = useState<ExamTrack[]>([]);
+
+  useEffect(() => {
+    document.body.classList.toggle('ct-theme-dark', darkMode);
+    try {
+      localStorage.setItem('ct_theme', darkMode ? 'dark' : 'light');
+      localStorage.setItem('classturn_theme', darkMode ? 'dark' : 'light');
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [darkMode]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadClassturnPreparedBank().then((loaded) => {
+      if (cancelled) return;
+      if (loaded.index) setPreparedBankIndex(loaded.index);
+      if (loaded.questions.length > 0) setPreparedQuestions(loaded.questions);
+      if (loaded.tracks.length > 0) setPreparedTracks(loaded.tracks);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [activeTest, setActiveTest] = useState<ActiveTestConfig | null>(null);
   const [activeResult, setActiveResult] = useState<TestAttemptResult | null>(null);
@@ -197,19 +236,25 @@ export default function App() {
     []
   );
 
-  const allQuestions = useMemo(
-    () =>
-      [
-        ...ADVANCED_FORMAT_QUESTIONS,
-        ...VISUAL_RICH_QUESTIONS,
-        ...BRANCH_EXPANSION_QUESTIONS,
-        ...BUILTIN_QUESTIONS,
-        ...EXTRA_BATCH_QUESTIONS,
-        ...WAVE2_ALL_QUESTIONS,
-        ...customQuestions,
-      ].map(enrichMcqQuestion),
-    [customQuestions]
-  );
+  const allQuestions = useMemo(() => {
+    const seen = new Set<string>();
+    const combined: McqQuestion[] = [];
+    for (const q of [
+      ...preparedQuestions,
+      ...ADVANCED_FORMAT_QUESTIONS,
+      ...VISUAL_RICH_QUESTIONS,
+      ...BRANCH_EXPANSION_QUESTIONS,
+      ...BUILTIN_QUESTIONS,
+      ...EXTRA_BATCH_QUESTIONS,
+      ...WAVE2_ALL_QUESTIONS,
+      ...customQuestions,
+    ]) {
+      if (seen.has(q.id)) continue;
+      seen.add(q.id);
+      combined.push(enrichMcqQuestion(q));
+    }
+    return combined;
+  }, [preparedQuestions, customQuestions]);
 
   const visualQuestionsCount = useMemo(
     () => allQuestions.filter(hasQuestionVisualMedia).length,
@@ -234,7 +279,7 @@ export default function App() {
   );
 
   const allTracks = useMemo(() => {
-    const baseTracks = [ADVANCED_FORMATS_TRACK, VISUAL_SPOTLIGHT_TRACK, ...EXAM_TRACKS];
+    const baseTracks = [...preparedTracks, ADVANCED_FORMATS_TRACK, VISUAL_SPOTLIGHT_TRACK, ...EXAM_TRACKS];
     if (customQuestions.length === 0) return baseTracks;
     const customTrack: ExamTrack = {
       id: 'imported-open-pack',
@@ -248,7 +293,60 @@ export default function App() {
       subjects: Array.from(new Set(customQuestions.map((q) => q.subject))),
     };
     return [customTrack, ...baseTracks];
-  }, [customQuestions]);
+  }, [preparedTracks, customQuestions]);
+
+  const handleStartPreparedBook = useCallback(
+    (book: BankBookSummary, mode: TestMode) => {
+      const qs = allQuestions.filter((q) => q.examId === `ct-bank-${book.subjectId}-full`);
+      if (qs.length === 0) return;
+      setActiveResult(null);
+      setActiveTest({
+        examId: `ct-bank-${book.subjectId}-full`,
+        examName: `${book.title} — Verified MCQ Bank`,
+        categoryId: book.categoryId,
+        categoryName:
+          EXAM_CATEGORIES.find((c) => c.id === book.categoryId)?.name ?? book.title,
+        branch: book.branch,
+        mode,
+        durationMinutes: Math.max(15, Math.ceil(qs.length * 1.0)),
+        markingScheme: book.markingScheme,
+        questions: qs,
+      });
+      setActiveTab('test');
+    },
+    [allQuestions]
+  );
+
+  const handleExportPreparedBook = useCallback(
+    (book: BankBookSummary) => {
+      const qs = allQuestions.filter((q) => q.examId === `ct-bank-${book.subjectId}-full`);
+      if (qs.length === 0) return;
+      const blob = new Blob(
+        [
+          JSON.stringify(
+            {
+              schemaVersion: preparedBankIndex?.schemaVersion ?? 'v3.1_CLASSTURN_SUPREME_PUBLIC',
+              exportedAt: new Date().toISOString(),
+              book,
+              questions: qs,
+            },
+            null,
+            2
+          ),
+        ],
+        { type: 'application/json;charset=utf-8' }
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${book.subjectId}_verified_mcqs.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    [allQuestions, preparedBankIndex]
+  );
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -669,6 +767,8 @@ export default function App() {
         }}
         onQuickMock={handleStartQuickMixedTest}
         isTestActive={Boolean(activeTest)}
+        darkMode={darkMode}
+        onToggleTheme={() => setDarkMode((d) => !d)}
       />
 
       <div className="flex-1">
@@ -682,6 +782,9 @@ export default function App() {
             advancedFormatCount={ADVANCED_FORMAT_QUESTIONS.length}
             completedAttemptsCount={attempts.length}
             erpStudent={erpStudent}
+            preparedBankIndex={preparedBankIndex}
+            onStartPreparedBook={handleStartPreparedBook}
+            onExportPreparedBook={handleExportPreparedBook}
             onSelectCategory={(catId) => {
               setSelectedCategoryId(catId);
               setActiveTab('catalog');
@@ -700,6 +803,9 @@ export default function App() {
             tracks={allTracks}
             questions={allQuestions}
             selectedCategoryId={selectedCategoryId}
+            preparedBankIndex={preparedBankIndex}
+            onStartPreparedBook={handleStartPreparedBook}
+            onExportPreparedBook={handleExportPreparedBook}
             onSelectCategory={setSelectedCategoryId}
             onStartExam={handleStartExamTrack}
             onStartCategoryPractice={handleStartCategoryPractice}

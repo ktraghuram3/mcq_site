@@ -38,7 +38,7 @@ export const VISUAL_RICH_QUESTIONS: McqQuestion[] = [
       'Refer to the free-body diagram of a block of mass m resting on a rough inclined plane making angle θ with the horizontal. If the block is just on the verge of sliding downward, which expression gives the minimum coefficient of static friction μₛ?',
     questionMedia: {
       type: 'image',
-      src: '/src/assets/images/mcq_physics_inclined_plane_1798177731102.jpg',
+      src: './src/assets/images/mcq_physics_inclined_plane_1798177731102.jpg',
       alt: 'Free-body diagram of a block on an inclined plane at angle theta showing normal force N, friction force f, and weight mg.',
       caption: 'Fig 1.1 — Forces acting on a block of mass m on an inclined plane at angle θ.',
     },
@@ -123,7 +123,7 @@ export const VISUAL_RICH_QUESTIONS: McqQuestion[] = [
       'Examine the anatomical cross-section of the human heart shown below. Which blood vessel carries oxygenated blood directly from the lungs into the left atrium?',
     questionMedia: {
       type: 'image',
-      src: '/src/assets/images/mcq_biology_human_heart_1798177730602.jpg',
+      src: './src/assets/images/mcq_biology_human_heart_1798177730602.jpg',
       alt: 'Anatomical cross-section of the human heart showing chambers, valves, aorta, pulmonary artery, and pulmonary veins.',
       caption: 'Fig 2.1 — Internal chambers, valves, and double-circulation pathways of the human heart.',
     },
@@ -158,7 +158,7 @@ export const VISUAL_RICH_QUESTIONS: McqQuestion[] = [
       'In the standard Daniell galvanic cell illustrated below (E°cell = 1.10 V), what happens to electron flow and electrode mass if an opposing external potential E_ext > 1.10 V is applied across the cell?',
     questionMedia: {
       type: 'image',
-      src: '/src/assets/images/mcq_chemistry_electrochemical_cell_1798177730921.jpg',
+      src: './src/assets/images/mcq_chemistry_electrochemical_cell_1798177730921.jpg',
       alt: 'Daniell galvanic cell diagram showing zinc anode in ZnSO4, copper cathode in CuSO4, KCl agar salt bridge, and 1.10 V voltmeter.',
       caption: 'Fig 3.1 — Standard Daniell Cell: Zn(s) | Zn²⁺(1 M) || Cu²⁺(1 M) | Cu(s).',
     },
@@ -255,7 +255,7 @@ export const VISUAL_RICH_QUESTIONS: McqQuestion[] = [
       'Study the Southwest Monsoon circulation map of India shown below. Why does the Tamil Nadu (Coromandel) coast remain comparatively dry during the June–September Southwest Monsoon season?',
     questionMedia: {
       type: 'image',
-      src: '/src/assets/images/mcq_geography_monsoon_india_1798177731028.jpg',
+      src: './src/assets/images/mcq_geography_monsoon_india_1798177731028.jpg',
       alt: 'Map of the Indian subcontinent showing Arabian Sea and Bay of Bengal branches of the Southwest Monsoon winds.',
       caption: 'Fig 4.1 — Arabian Sea and Bay of Bengal branches of the Indian Southwest Monsoon.',
     },

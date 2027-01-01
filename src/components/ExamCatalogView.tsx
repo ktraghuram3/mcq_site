@@ -4,10 +4,12 @@ import {
   ArrowRight,
   BookOpen,
   Building2,
+  CheckCircle2,
   ChevronRight,
   CircuitBoard,
   Clock,
   Cpu,
+  Download,
   GraduationCap,
   Image as ImageIcon,
   Landmark,
@@ -27,6 +29,7 @@ import type {
   QuestionFormat,
   TestMode,
 } from '../types/portal';
+import type { BankBookSummary, ClassturnBankIndex } from '../utils/classturnBankLoader';
 import {
   classifyQuestionBlooms,
   getQuestionPyqInfo,
@@ -39,6 +42,9 @@ interface ExamCatalogViewProps {
   tracks: ExamTrack[];
   questions: McqQuestion[];
   selectedCategoryId: ExamCategoryId | null;
+  preparedBankIndex: ClassturnBankIndex | null;
+  onStartPreparedBook: (book: BankBookSummary, mode: TestMode) => void;
+  onExportPreparedBook: (book: BankBookSummary) => void;
   onSelectCategory: (id: ExamCategoryId | null) => void;
   onStartExam: (track: ExamTrack, mode: TestMode) => void;
   onStartCategoryPractice: (category: ExamCategory, mode: TestMode) => void;
@@ -72,6 +78,9 @@ export function ExamCatalogView({
   tracks,
   questions,
   selectedCategoryId,
+  preparedBankIndex,
+  onStartPreparedBook,
+  onExportPreparedBook,
   onSelectCategory,
   onStartExam,
   onStartCategoryPractice,
@@ -420,6 +429,55 @@ export function ExamCatalogView({
           )}
         </div>
       </section>
+
+      {/* Verified Textbook Bank Spotlight */}
+      {!selectedCategory && !normalizedQuery && !hasActiveAcademicFilter && preparedBankIndex && preparedBankIndex.books.length > 0 && (
+        <section className="mb-8 rounded-2xl border border-[#CED0D4] bg-white p-5 shadow-[0_1px_2px_rgba(0,0,0,0.06)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2 text-sm font-bold text-[#167C73]">
+              <CheckCircle2 className="w-4 h-4" />
+              <span>ClassTurn Verified Textbook Bank ({preparedBankIndex.totalQuestions} MCQs · {preparedBankIndex.totalUniqueSvgs} Original SVGs)</span>
+            </div>
+            <span className="text-xs text-[#65676B]">Blind-Solver Verified · 0 Copyrighted Images</span>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {preparedBankIndex.books.map((book) => (
+              <div key={book.subjectId} className="flex flex-wrap items-center justify-between gap-3 w-full rounded-xl border border-[#CED0D4] bg-[#F7F8FA] px-4 py-3">
+                <div>
+                  <p className="font-display font-bold text-sm text-[#1C1E21]">{book.title}</p>
+                  <p className="text-xs text-[#65676B] tabular-nums">
+                    {book.totalQuestions} MCQs · {book.chapters.length} chapter(s) · {book.totalChunksCompleted}/{book.totalChunksInBook} chunks · {book.totalUniqueSvgs} SVGs
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onStartPreparedBook(book, selectedMode)}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] text-white text-xs font-semibold transition-colors"
+                  >
+                    Launch Full Bank ({book.totalQuestions})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectCategory(book.categoryId)}
+                    className="px-3 py-1.5 rounded-lg border border-[#CED0D4] bg-white text-[#1C1E21] hover:border-[#167C73] text-xs font-semibold transition-colors"
+                  >
+                    By Chapter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onExportPreparedBook(book)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#CED0D4] bg-white text-[#167C73] hover:bg-[#F0F2F5] text-xs font-semibold transition-colors"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>JSON</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Level 1: Category Grid */}
       {!selectedCategory && !normalizedQuery && !hasActiveAcademicFilter && (

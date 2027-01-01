@@ -3,9 +3,11 @@ import {
   BookOpen,
   Building2,
   Check,
+  CheckCircle2,
   CircuitBoard,
   ClipboardCheck,
   Cpu,
+  Download,
   GraduationCap,
   Image as ImageIcon,
   Landmark,
@@ -20,7 +22,9 @@ import type {
   ExamCategory,
   ExamCategoryId,
   PortalTab,
+  TestMode,
 } from '../types/portal';
+import type { BankBookSummary, ClassturnBankIndex } from '../utils/classturnBankLoader';
 
 interface HomeViewProps {
   categories: ExamCategory[];
@@ -31,6 +35,9 @@ interface HomeViewProps {
   advancedFormatCount: number;
   completedAttemptsCount: number;
   erpStudent: ErpStudentContext;
+  preparedBankIndex: ClassturnBankIndex | null;
+  onStartPreparedBook: (book: BankBookSummary, mode: TestMode) => void;
+  onExportPreparedBook: (book: BankBookSummary) => void;
   onSelectCategory: (categoryId: ExamCategoryId) => void;
   onNavigate: (tab: PortalTab) => void;
   onStartVisualPyqPractice: () => void;
@@ -60,6 +67,9 @@ export function HomeView({
   advancedFormatCount,
   completedAttemptsCount,
   erpStudent,
+  preparedBankIndex,
+  onStartPreparedBook,
+  onExportPreparedBook,
   onSelectCategory,
   onNavigate,
   onStartVisualPyqPractice,
@@ -137,6 +147,96 @@ export function HomeView({
           </button>
         </p>
       </section>
+
+      {/* ClassTurn Verified Textbook MCQ Bank Spotlight (auto-synced live!) */}
+      {preparedBankIndex && preparedBankIndex.books.length > 0 && (
+        <section
+          aria-labelledby="verified-bank-heading"
+          className="mb-12 rounded-2xl border border-[#CED0D4] bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.08)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5 pb-3 border-b border-[#E4E6EB]">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#167C73] mb-1">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>ClassTurn Verified Textbook MCQ Bank · Auto-Synced Live</span>
+              </p>
+              <h2 id="verified-bank-heading" className="font-display font-bold text-xl text-[#1C1E21]">
+                Blind-Verified MCQs with 100% Original Copyright-Free SVGs
+              </h2>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold tabular-nums">
+              <span className="px-2.5 py-1 rounded-full bg-[#F0F2F5] border border-[#CED0D4] text-[#1C1E21]">
+                {preparedBankIndex.totalQuestions} Verified MCQs
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-[#F0F2F5] border border-[#CED0D4] text-[#167C73]">
+                {preparedBankIndex.totalUniqueSvgs} Original SVGs
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {preparedBankIndex.books.map((book) => (
+              <article
+                key={book.subjectId}
+                className="rounded-xl border border-[#CED0D4] bg-[#F7F8FA] p-4 sm:p-5 flex flex-col justify-between gap-4"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <span className="text-[11px] font-bold text-[#167C73] uppercase tracking-wide">
+                      {book.subject} · {book.markingScheme.label}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#65676B] tabular-nums">
+                      {book.totalChunksCompleted}/{book.totalChunksInBook} chunks done
+                    </span>
+                  </div>
+                  <h3 className="font-display font-bold text-lg text-[#1C1E21] mb-1.5">
+                    {book.title}
+                  </h3>
+                  <p className="text-xs text-[#65676B] mb-3 tabular-nums">
+                    {book.totalQuestions} MCQs · {book.blindVerifiedCount} ✓ Blind-Verified ·{' '}
+                    {book.totalUniqueSvgs} unique vector diagrams · EN + हिन्दी
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {book.chapters.map((ch) => (
+                      <span
+                        key={ch.chapterCode}
+                        className="px-2 py-0.5 rounded bg-white border border-[#CED0D4] text-[11px] font-medium text-[#1C1E21] tabular-nums"
+                      >
+                        {ch.chapterCode}: {ch.questionCount} Qs
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E4E6EB]">
+                  <button
+                    type="button"
+                    onClick={() => onStartPreparedBook(book, 'practice')}
+                    className="flex-1 min-w-[140px] py-2 px-3.5 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                  >
+                    Practice Mode
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onStartPreparedBook(book, 'exam')}
+                    className="flex-1 min-w-[140px] py-2 px-3.5 rounded-lg border border-[#167C73] bg-white text-[#167C73] hover:bg-[#F0F2F5] text-xs font-semibold transition-colors whitespace-nowrap"
+                  >
+                    Timed CBT Mock
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onExportPreparedBook(book)}
+                    className="inline-flex items-center gap-1 py-2 px-3 rounded-lg border border-[#CED0D4] bg-white text-[#1C1E21] hover:border-[#167C73] hover:text-[#167C73] text-xs font-semibold transition-colors whitespace-nowrap"
+                    title="Export verified JSON"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>JSON</span>
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* ClassTurn Signature 3-Module Card Row */}
       <section aria-label="Core portal modules" className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-16">

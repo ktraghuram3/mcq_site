@@ -446,6 +446,14 @@ export function ResultsView({
                       <span className="font-semibold text-[#167C73]">{blooms.shortLabel}</span>
                       <span aria-hidden="true">·</span>
                       <span>{formatPyqLabel(pyq)}</span>
+                      {q.blindVerified && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F0F2F5] border border-[#CED0D4] text-[11px] font-semibold text-[#167C73]">
+                            ✓ Blind-Verified
+                          </span>
+                        </>
+                      )}
                       {secSpent > 0 && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -713,6 +721,13 @@ export function ResultsView({
                     {q.explanationMedia && (
                       <div className="pt-2 max-w-2xl">
                         <McqVisualMedia media={q.explanationMedia} />
+                      </div>
+                    )}
+
+                    {q.verifiedEvidenceQuote && (
+                      <div className="pt-2 border-t border-[#E4E6EB] text-xs text-[#65676B]">
+                        <strong className="text-[#167C73] mr-1">✓ Verified Evidence Citation:</strong>
+                        <span>&ldquo;{q.verifiedEvidenceQuote}&rdquo;</span>
                       </div>
                     )}
 

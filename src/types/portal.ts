@@ -73,6 +73,14 @@ export type McqMedia =
       diagramId: McqDiagramId;
       alt: string;
       caption?: string;
+    }
+  | {
+      type: 'inline-svg';
+      svg: string;
+      alt: string;
+      caption?: string;
+      diagramId?: string;
+      labelMode?: string;
     };
 
 export interface PyqInfo {
@@ -184,6 +192,15 @@ export interface McqQuestion {
   bilingualHi?: BilingualHindiContent;
   sourceAttribution: string;
   license: string;
+  blindVerified?: boolean;
+  bookTitle?: string;
+  chapterTitle?: string;
+  chapterNo?: number;
+  chunkId?: string;
+  diagramId?: string;
+  schemaVersion?: string;
+  verifiedEvidenceQuote?: string;
+  tags?: string[];
 }
 
 export interface UniformMcqRecord {

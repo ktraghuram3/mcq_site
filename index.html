@@ -22,7 +22,15 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-white text-[#1C1E21] antialiased selection:bg-[#167C73]/15 selection:text-[#0F625A]">
+  <body class="bg-white text-[#1C1E21] antialiased selection:bg-[#167C73]/15 selection:text-[#0F5C54]">
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('ct_theme') || localStorage.getItem('classturn_theme');
+          if (t === 'dark') document.body.classList.add('ct-theme-dark');
+        } catch (e) {}
+      })();
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
