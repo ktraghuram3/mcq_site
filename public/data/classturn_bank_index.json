@@ -1,9 +1,9 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-01T17:37:28+00:00",
+  "updatedAt": "2027-01-01T17:44:48+00:00",
   "totalBooks": 1,
-  "totalQuestions": 147,
-  "totalUniqueSvgs": 22,
+  "totalQuestions": 214,
+  "totalUniqueSvgs": 36,
   "books": [
     {
       "subjectId": "SUB_SCH_C12_BIOLOGY",
@@ -25,11 +25,11 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 147,
-      "totalChunksCompleted": 19,
+      "totalQuestions": 214,
+      "totalChunksCompleted": 27,
       "totalChunksInBook": 175,
-      "totalUniqueSvgs": 22,
-      "blindVerifiedCount": 147,
+      "totalUniqueSvgs": 36,
+      "blindVerifiedCount": 214,
       "chapters": [
         {
           "chapterNo": 0,
@@ -46,6 +46,14 @@
           "questionCount": 139,
           "svgCount": 22,
           "chunkCount": 18
+        },
+        {
+          "chapterNo": 2,
+          "chapterCode": "CH02",
+          "chapterTitle": "CH02: Human Reproduction",
+          "questionCount": 67,
+          "svgCount": 14,
+          "chunkCount": 8
         }
       ],
       "dataUrl": "./data/books/SUB_SCH_C12_BIOLOGY.json",
