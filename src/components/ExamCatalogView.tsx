@@ -29,7 +29,11 @@ import type {
   QuestionFormat,
   TestMode,
 } from '../types/portal';
-import type { BankBookSummary, ClassturnBankIndex } from '../utils/classturnBankLoader';
+import {
+  questionMatchesTrack,
+  type BankBookSummary,
+  type ClassturnBankIndex,
+} from '../utils/classturnBankLoader';
 import {
   classifyQuestionBlooms,
   getQuestionPyqInfo,
@@ -147,10 +151,10 @@ export function ExamCatalogView({
       ) {
         return false;
       }
-      const trackQuestions = filteredPoolQuestions.filter((q) => q.examId === track.id);
+      const trackQuestions = filteredPoolQuestions.filter((q) => questionMatchesTrack(q, track.id));
       if (hasActiveAcademicFilter && trackQuestions.length === 0) return false;
       if (!normalizedQuery) return true;
-      const allTrackQs = questions.filter((q) => q.examId === track.id);
+      const allTrackQs = questions.filter((q) => questionMatchesTrack(q, track.id));
       const text = [
         track.name,
         track.branch,
@@ -185,7 +189,7 @@ export function ExamCatalogView({
     filteredPoolQuestions.filter((q) => q.categoryId === catId).length;
 
   const countQuestionsForTrack = (trackId: string) =>
-    filteredPoolQuestions.filter((q) => q.examId === trackId).length;
+    filteredPoolQuestions.filter((q) => questionMatchesTrack(q, trackId)).length;
 
   const customFilterLabel = useMemo(() => {
     const parts: string[] = [];

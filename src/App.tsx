@@ -45,6 +45,7 @@ import {
 import { buildAllUniformExamBatches, fromUniformMcqRecord } from './utils/uniformBatch';
 import {
   loadClassturnPreparedBank,
+  questionMatchesTrack,
   type BankBookSummary,
   type ClassturnBankIndex,
 } from './utils/classturnBankLoader';
@@ -297,11 +298,12 @@ export default function App() {
 
   const handleStartPreparedBook = useCallback(
     (book: BankBookSummary, mode: TestMode) => {
-      const qs = allQuestions.filter((q) => q.examId === `ct-bank-${book.subjectId}-full`);
+      const fullTrackId = `ct-bank-${book.subjectId}-full`;
+      const qs = allQuestions.filter((q) => questionMatchesTrack(q, fullTrackId));
       if (qs.length === 0) return;
       setActiveResult(null);
       setActiveTest({
-        examId: `ct-bank-${book.subjectId}-full`,
+        examId: fullTrackId,
         examName: `${book.title} — Verified MCQ Bank`,
         categoryId: book.categoryId,
         categoryName:
@@ -319,7 +321,8 @@ export default function App() {
 
   const handleExportPreparedBook = useCallback(
     (book: BankBookSummary) => {
-      const qs = allQuestions.filter((q) => q.examId === `ct-bank-${book.subjectId}-full`);
+      const fullTrackId = `ct-bank-${book.subjectId}-full`;
+      const qs = allQuestions.filter((q) => questionMatchesTrack(q, fullTrackId));
       if (qs.length === 0) return;
       const blob = new Blob(
         [
@@ -443,7 +446,7 @@ export default function App() {
       const qs =
         track.id === 'imported-open-pack'
           ? customQuestions.map(enrichMcqQuestion)
-          : allQuestions.filter((q) => q.examId === track.id);
+          : allQuestions.filter((q) => questionMatchesTrack(q, track.id));
 
       if (qs.length === 0) return;
 

@@ -83,6 +83,14 @@ function resolveInlineSvg(
   };
 }
 
+export function questionMatchesTrack(q: McqQuestion, trackId: string): boolean {
+  if (trackId.startsWith('ct-bank-') && trackId.endsWith('-full')) {
+    const prefix = trackId.slice(0, -4);
+    return q.examId === trackId || q.examId.startsWith(prefix);
+  }
+  return q.examId === trackId;
+}
+
 export function buildTracksForBankBook(book: BankBookSummary): ExamTrack[] {
   const tracks: ExamTrack[] = [
     {
@@ -161,10 +169,11 @@ export async function loadClassturnPreparedBank(): Promise<LoadedClassturnBank> 
             raw.explanationDiagramCaption
           );
 
+        const chCode = `CH${String(raw.chapterNo ?? 0).padStart(2, '0')}`;
         const q: McqQuestion = {
           id: raw.id,
           categoryId: raw.categoryId || book.categoryId,
-          examId: raw.examId || `ct-bank-${book.subjectId}-full`,
+          examId: `ct-bank-${book.subjectId}-${chCode}`,
           examName: raw.examName || book.title,
           branch: raw.branch || book.branch,
           subject: raw.subject || book.subject,
