@@ -166,10 +166,11 @@ export function buildTracksForBankBook(book: BankBookSummary): ExamTrack[] {
 
   for (const ch of book.chapters) {
     if (ch.questionCount <= 0) continue;
+    const cleanChTitle = ch.chapterTitle.replace(new RegExp(`^${ch.chapterCode}\\s*:\\s*`, 'i'), '').trim();
     tracks.push({
       id: `ct-bank-${book.subjectId}-${ch.chapterCode}`,
       categoryId: book.categoryId,
-      name: `${book.title} · ${ch.chapterCode}: ${ch.chapterTitle}`,
+      name: `${book.title} · ${ch.chapterCode}: ${cleanChTitle}`,
       branch: book.branch,
       code: `${book.slug.toUpperCase().slice(0, 6)}-${ch.chapterCode}`,
       description: `${ch.questionCount} blind-verified MCQs across ${ch.chunkCount} chunks with ${ch.svgCount} original SVG diagram reference(s).`,

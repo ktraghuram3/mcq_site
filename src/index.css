@@ -108,6 +108,7 @@ body.ct-theme-dark .bg-white\/95 {
 }
 
 body.ct-theme-dark .bg-\[\#F8FAFB\],
+body.ct-theme-dark .bg-\[\#F7F8FA\],
 body.ct-theme-dark .bg-\[\#F3F6F7\],
 body.ct-theme-dark .bg-\[\#F0F2F5\] {
   background-color: var(--ct-surface-2) !important;
