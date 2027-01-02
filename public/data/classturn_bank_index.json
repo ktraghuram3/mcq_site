@@ -1,9 +1,9 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-02T12:56:10+00:00",
+  "updatedAt": "2027-01-02T13:34:20+00:00",
   "totalBooks": 2,
-  "totalQuestions": 2502,
-  "totalUniqueSvgs": 281,
+  "totalQuestions": 2582,
+  "totalUniqueSvgs": 292,
   "books": [
     {
       "subjectId": "SUB_SCH_C10_BIOLOGY",
@@ -23,11 +23,11 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 1218,
-      "totalUnits": 12,
-      "totalTestSets": 67,
-      "totalUniqueSvgs": 126,
-      "blindVerifiedCount": 1218,
+      "totalQuestions": 1298,
+      "totalUnits": 13,
+      "totalTestSets": 71,
+      "totalUniqueSvgs": 137,
+      "blindVerifiedCount": 1298,
       "chapters": [
         {
           "chapterNo": 1,
@@ -233,12 +233,28 @@
           "unitSlug": "magnetic-effects-of-electric-current",
           "unitName": "Magnetic Effects of Electric Current",
           "chapterTitle": "Magnetic Effects of Electric Current",
-          "questionCount": 7,
+          "questionCount": 79,
+          "testSetCount": 4,
+          "setCounts": [
+            20,
+            20,
+            20,
+            19
+          ],
+          "svgCount": 13
+        },
+        {
+          "chapterNo": 15,
+          "chapterCode": "UNIT_our-environment",
+          "unitSlug": "our-environment",
+          "unitName": "Our Environment",
+          "chapterTitle": "Our Environment",
+          "questionCount": 8,
           "testSetCount": 1,
           "setCounts": [
-            7
+            8
           ],
-          "svgCount": 2
+          "svgCount": 0
         }
       ],
       "dataUrl": "./data/books/SUB_SCH_C10_BIOLOGY.json",
