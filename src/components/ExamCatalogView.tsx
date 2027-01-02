@@ -9,24 +9,16 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import type {
-  DifficultyTier,
   ExamCategory,
   ExamCategoryId,
   ExamTrack,
   McqQuestion,
-  QuestionFormat,
   TestMode,
 } from '../types/portal';
 import {
   questionMatchesTrack,
   type BankBookSummary,
 } from '../utils/classturnBankLoader';
-import {
-  classifyQuestionBlooms,
-  getQuestionPyqInfo,
-  hasQuestionVisualMedia,
-} from '../utils/bloomsTaxonomy';
-import { formatQuestionFormatLabel, getQuestionFormat } from '../utils/examEngine';
 
 interface ExamCatalogViewProps {
   categories: ExamCategory[];
@@ -40,7 +32,7 @@ interface ExamCatalogViewProps {
   onStartExam: (track: ExamTrack, mode: TestMode) => void;
   onStartPreparedBook: (book: BankBookSummary, mode: TestMode) => void;
   onStartCategoryPractice: (category: ExamCategory, mode: TestMode) => void;
-  onStartCustomFilteredTest: (
+  onStartCustomFilteredTest?: (
     title: string,
     branchLabel: string,
     questions: McqQuestion[],
@@ -49,8 +41,6 @@ interface ExamCatalogViewProps {
   onOpenQBankBuilder: () => void;
   onBackHome: () => void;
 }
-
-type ContentTypeFilter = 'all' | 'pyq' | 'visual' | 'bilingual';
 
 export function ExamCatalogView({
   categories,
@@ -64,15 +54,11 @@ export function ExamCatalogView({
   onStartExam,
   onStartPreparedBook,
   onStartCategoryPractice,
-  onStartCustomFilteredTest,
   onOpenQBankBuilder,
   onBackHome,
 }: ExamCatalogViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMode, setSelectedMode] = useState<TestMode>('practice');
-  const [bloomsFilter, setBloomsFilter] = useState<'all' | DifficultyTier>('all');
-  const [contentFilter, setContentFilter] = useState<ContentTypeFilter>('all');
-  const [formatFilter, setFormatFilter] = useState<'all' | QuestionFormat>('all');
   const [openUnitKey, setOpenUnitKey] = useState<string | null>(null);
 
   const activeCategories = useMemo(
@@ -90,35 +76,12 @@ export function ExamCatalogView({
     [books, selectedSubjectId]
   );
 
-  const availableStats = useMemo(() => {
-    let pyqCount = 0;
-    let visualCount = 0;
-    let bilingualCount = 0;
-    const formats = new Map<QuestionFormat, number>();
-    for (const q of questions) {
-      if (getQuestionPyqInfo(q).askedPreviously) pyqCount += 1;
-      if (hasQuestionVisualMedia(q)) visualCount += 1;
-      if (q.bilingualHi?.question) bilingualCount += 1;
-      const fmt = getQuestionFormat(q);
-      formats.set(fmt, (formats.get(fmt) ?? 0) + 1);
-    }
-    return { pyqCount, visualCount, bilingualCount, formats };
-  }, [questions]);
-
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
   const filteredPoolQuestions = useMemo(() => {
     return questions.filter((q) => {
       if (selectedSubjectId && !q.examId.startsWith(`ct-bank-${selectedSubjectId}-`)) return false;
       if (!selectedSubjectId && selectedCategoryId && q.categoryId !== selectedCategoryId) return false;
-      if (bloomsFilter !== 'all') {
-        const { difficultyTier } = classifyQuestionBlooms(q);
-        if (difficultyTier !== bloomsFilter) return false;
-      }
-      if (contentFilter === 'pyq' && !getQuestionPyqInfo(q).askedPreviously) return false;
-      if (contentFilter === 'visual' && !hasQuestionVisualMedia(q)) return false;
-      if (contentFilter === 'bilingual' && !q.bilingualHi?.question) return false;
-      if (formatFilter !== 'all' && getQuestionFormat(q) !== formatFilter) return false;
       if (normalizedQuery) {
         const hay = [
           q.examName,
@@ -128,7 +91,6 @@ export function ExamCatalogView({
           q.chapterTitle ?? '',
           q.topic,
           q.question,
-          formatQuestionFormatLabel(getQuestionFormat(q)),
         ]
           .join(' ')
           .toLowerCase();
@@ -136,17 +98,12 @@ export function ExamCatalogView({
       }
       return true;
     });
-  }, [questions, selectedSubjectId, selectedCategoryId, bloomsFilter, contentFilter, formatFilter, normalizedQuery]);
-
-  const hasActiveAcademicFilter =
-    bloomsFilter !== 'all' || contentFilter !== 'all' || formatFilter !== 'all';
+  }, [questions, selectedSubjectId, selectedCategoryId, normalizedQuery]);
 
   const matchingTracks = useMemo(() => {
     return tracks.filter((track) => {
       if (selectedSubjectId && track.subjectId !== selectedSubjectId) return false;
       if (!selectedSubjectId && selectedCategoryId && track.categoryId !== selectedCategoryId) return false;
-      const trackQuestions = filteredPoolQuestions.filter((q) => questionMatchesTrack(q, track));
-      if (hasActiveAcademicFilter && trackQuestions.length === 0) return false;
       if (!normalizedQuery) return true;
       const allTrackQs = questions.filter((q) => questionMatchesTrack(q, track));
       const text = [
@@ -162,7 +119,7 @@ export function ExamCatalogView({
         .toLowerCase();
       return text.includes(normalizedQuery);
     });
-  }, [tracks, selectedSubjectId, selectedCategoryId, normalizedQuery, questions, filteredPoolQuestions, hasActiveAcademicFilter]);
+  }, [tracks, selectedSubjectId, selectedCategoryId, normalizedQuery, questions]);
 
   const groupedMatchingTracks = useMemo(() => {
     const groups = new Map<string, { key: string; subject: string; unitName: string; tracks: ExamTrack[] }>();
@@ -192,27 +149,6 @@ export function ExamCatalogView({
 
   const countQuestionsForCategory = (catId: ExamCategoryId) =>
     filteredPoolQuestions.filter((q) => q.categoryId === catId).length;
-
-  const customFilterLabel = useMemo(() => {
-    const parts: string[] = [];
-    if (selectedSubject) parts.push(selectedSubject.title);
-    else if (selectedCategory) parts.push(selectedCategory.shortName);
-    if (formatFilter !== 'all') parts.push(formatQuestionFormatLabel(formatFilter));
-    if (bloomsFilter !== 'all') parts.push(`${bloomsFilter} Level`);
-    if (contentFilter === 'pyq') parts.push('PYQ');
-    if (contentFilter === 'visual') parts.push('With Diagrams');
-    if (contentFilter === 'bilingual') parts.push('EN + हिन्दी');
-    return parts.length > 0 ? parts.join(' · ') : 'Filtered Practice Set';
-  }, [selectedSubject, selectedCategory, formatFilter, bloomsFilter, contentFilter]);
-
-  const contentOptions: Array<{ id: ContentTypeFilter; label: string }> = [
-    { id: 'all', label: 'All Questions' },
-    ...(availableStats.pyqCount > 0 ? [{ id: 'pyq' as const, label: 'PYQ' }] : []),
-    ...(availableStats.visualCount > 0 ? [{ id: 'visual' as const, label: 'With Diagrams' }] : []),
-    ...(availableStats.bilingualCount > 0 ? [{ id: 'bilingual' as const, label: 'EN + हिन्दी' }] : []),
-  ];
-
-  const formatOptions = Array.from(availableStats.formats.entries()).filter(([, count]) => count > 0);
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
@@ -315,15 +251,10 @@ export function ExamCatalogView({
               <span>Custom Test</span>
             </button>
 
-            {(searchQuery || hasActiveAcademicFilter) && (
+            {searchQuery && (
               <button
                 type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setBloomsFilter('all');
-                  setContentFilter('all');
-                  setFormatFilter('all');
-                }}
+                onClick={() => setSearchQuery('')}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CED0D4] text-xs font-medium text-[#65676B] hover:text-[#1C1E21] hover:bg-[#F0F2F5] whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -335,7 +266,7 @@ export function ExamCatalogView({
 
         <div className="pt-4">
           <label htmlFor="catalog-search" className="sr-only">
-            Search subjects, chapters, or topics
+            Search subjects, units, or topics
           </label>
           <div className="relative">
             <Search
@@ -347,108 +278,14 @@ export function ExamCatalogView({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search subjects, chapters, or topics..."
+              placeholder="Search subjects, units, or topics..."
               className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#CED0D4] bg-[#F7F8FA] focus:bg-white text-sm text-[#1C1E21] placeholder:text-[#65676B] focus:outline-none focus:border-[#167C73] focus:ring-2 focus:ring-[#167C73]/20 transition-colors"
             />
           </div>
         </div>
-
-        <div className="pt-4 mt-4 border-t border-[#E4E6EB] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div
-              role="group"
-              aria-label="Filter by difficulty level"
-              className="inline-flex flex-wrap items-center p-1 bg-[#F0F2F5] rounded-lg border border-[#E4E6EB]"
-            >
-              {(
-                [
-                  { id: 'all', label: 'All Levels' },
-                  { id: 'Easy', label: 'Easy' },
-                  { id: 'Medium', label: 'Medium' },
-                  { id: 'Hard', label: 'Hard' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setBloomsFilter(opt.id)}
-                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                    bloomsFilter === opt.id
-                      ? 'bg-[#167C73] text-white'
-                      : 'text-[#65676B] hover:text-[#1C1E21]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-
-            {contentOptions.length > 1 && (
-              <div
-                role="group"
-                aria-label="Filter by content type"
-                className="inline-flex flex-wrap items-center p-1 bg-[#F0F2F5] rounded-lg border border-[#E4E6EB]"
-              >
-                {contentOptions.map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setContentFilter(opt.id)}
-                    className={`px-2.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                      contentFilter === opt.id
-                        ? 'bg-[#167C73] text-white'
-                        : 'text-[#65676B] hover:text-[#1C1E21]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {formatOptions.length > 1 && (
-              <select
-                id="catalog-format-filter"
-                aria-label="Filter by question format"
-                value={formatFilter}
-                onChange={(e) => setFormatFilter(e.target.value as 'all' | QuestionFormat)}
-                className="px-3 py-2 rounded-lg border border-[#CED0D4] bg-white text-xs font-semibold text-[#1C1E21] focus:outline-none focus:border-[#167C73]"
-              >
-                <option value="all">All Formats</option>
-                {formatOptions.map(([fmt]) => (
-                  <option key={fmt} value={fmt}>
-                    {formatQuestionFormatLabel(fmt)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          {hasActiveAcademicFilter && (
-            <button
-              type="button"
-              disabled={filteredPoolQuestions.length === 0}
-              onClick={() =>
-                onStartCustomFilteredTest(
-                  customFilterLabel,
-                  'Filtered Practice',
-                  filteredPoolQuestions.slice(0, 25),
-                  selectedMode
-                )
-              }
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] disabled:opacity-50 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums"
-            >
-              <span>
-                Start Filtered Test ({Math.min(25, filteredPoolQuestions.length)} of{' '}
-                {filteredPoolQuestions.length})
-              </span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
       </section>
 
-      {!selectedSubject && !selectedCategory && !normalizedQuery && !hasActiveAcademicFilter && (
+      {!selectedSubject && !selectedCategory && !normalizedQuery && (
         <section aria-labelledby="select-category-heading">
           <div className="mb-5">
             <h1
@@ -513,7 +350,7 @@ export function ExamCatalogView({
         </section>
       )}
 
-      {(selectedSubject || selectedCategory || normalizedQuery || hasActiveAcademicFilter) && (
+      {(selectedSubject || selectedCategory || normalizedQuery) && (
         <section aria-labelledby="papers-heading">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
             <div>
@@ -522,8 +359,6 @@ export function ExamCatalogView({
                   ? selectedSubject.title
                   : selectedCategory
                   ? selectedCategory.name
-                  : hasActiveAcademicFilter
-                  ? customFilterLabel
                   : `Search Results for "${searchQuery.trim()}"`}
               </h1>
               <p className="text-sm text-[#65676B] mt-1 tabular-nums">
@@ -548,16 +383,7 @@ export function ExamCatalogView({
               countQuestionsForCategory(selectedCategory.id) > 0 && (
                 <button
                   type="button"
-                  onClick={() =>
-                    hasActiveAcademicFilter
-                      ? onStartCustomFilteredTest(
-                          customFilterLabel,
-                          selectedCategory.tagline,
-                          filteredPoolQuestions.filter((q) => q.categoryId === selectedCategory.id),
-                          selectedMode
-                        )
-                      : onStartCategoryPractice(selectedCategory, selectedMode)
-                  }
+                  onClick={() => onStartCategoryPractice(selectedCategory, selectedMode)}
                   className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[#167C73] text-[#167C73] hover:bg-[#167C73] hover:text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
                   <span>
@@ -572,24 +398,21 @@ export function ExamCatalogView({
           {matchingTracks.length === 0 ? (
             <div className="bg-[#F7F8FA] rounded-2xl border border-dashed border-[#CED0D4] p-10 text-center">
               <p className="font-display font-semibold text-base text-[#1C1E21] mb-1">
-                No sets matched your filters
+                No sets matched your search
               </p>
               <p className="text-sm text-[#65676B] mb-5">
-                Reset filters to view all available subjects, units, and 20-MCQ test sets.
+                Reset search to view all available subjects, units, and 20-MCQ test sets.
               </p>
               <button
                 type="button"
                 onClick={() => {
                   setSearchQuery('');
-                  setBloomsFilter('all');
-                  setContentFilter('all');
-                  setFormatFilter('all');
                   onSelectCategory(null);
                   onSelectSubject(null);
                 }}
                 className="px-4 py-2 rounded-lg bg-[#167C73] text-white text-xs font-semibold hover:bg-[#0F5C54]"
               >
-                Reset Filters
+                Reset Search
               </button>
             </div>
           ) : (
@@ -600,9 +423,7 @@ export function ExamCatalogView({
                     sum + filteredPoolQuestions.filter((q) => questionMatchesTrack(q, tr)).length,
                   0
                 );
-                const isOpen = Boolean(
-                  normalizedQuery || hasActiveAcademicFilter || openUnitKey === group.key
-                );
+                const isOpen = Boolean(normalizedQuery || openUnitKey === group.key);
                 return (
                   <article
                     key={group.key}
@@ -654,16 +475,7 @@ export function ExamCatalogView({
                             <button
                               key={track.id}
                               type="button"
-                              onClick={() =>
-                                hasActiveAcademicFilter
-                                  ? onStartCustomFilteredTest(
-                                      `${track.name} (${customFilterLabel})`,
-                                      track.branch,
-                                      trackFilteredQs,
-                                      selectedMode
-                                    )
-                                  : onStartExam(track, selectedMode)
-                              }
+                              onClick={() => onStartExam(track, selectedMode)}
                               disabled={qCount === 0}
                               title={`${group.unitName} — ${testTitle} (${qCount} Qs · ${track.durationMinutes} min · ${selectedMode === 'exam' ? 'Timed Mock' : 'Practice'})`}
                               className="px-3.5 py-2 rounded-lg border border-[#CED0D4] bg-[#F7F8FA] hover:bg-[#167C73] hover:text-white hover:border-[#167C73] disabled:opacity-50 text-xs font-semibold text-[#1C1E21] transition-colors tabular-nums whitespace-nowrap"

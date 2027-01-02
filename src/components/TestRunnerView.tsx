@@ -538,12 +538,24 @@ export function TestRunnerView({
                 ? 'text-[#B91C1C]'
                 : 'text-[#B45309]';
 
+            const tierBadgeClass =
+              blooms.difficultyTier === 'Easy'
+                ? 'bg-[#ECFDF5] text-[#065F46] border-[#A7F3D0]'
+                : blooms.difficultyTier === 'Hard'
+                ? 'bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]'
+                : 'bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]';
+
             return (
               <div className="px-5 sm:px-6 py-4 bg-[#F8FAFB] border-b border-[#E2E8EA] flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5A6570] tabular-nums">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#5A6570] tabular-nums">
                     <span className="font-display font-bold text-sm text-[#167C73]">
                       Question {currentIndex + 1} of {config.questions.length}
+                    </span>
+                    <span
+                      className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-semibold leading-none ${tierBadgeClass}`}
+                    >
+                      {blooms.difficultyTier}
                     </span>
                     <span aria-hidden="true">·</span>
                     <span className="font-semibold text-[#1C1E21]">
@@ -555,7 +567,7 @@ export function TestRunnerView({
                     <span>{currentQuestion.topic}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5A6570] tabular-nums">
-                    <span className={`font-semibold ${tierColor}`}>{blooms.shortLabel}</span>
+                    <span className={`font-semibold ${tierColor}`}>{blooms.bloomsLevel}</span>
                     {pyq.askedPreviously && (
                       <>
                         <span aria-hidden="true">·</span>
