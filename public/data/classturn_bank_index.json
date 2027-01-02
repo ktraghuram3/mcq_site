@@ -1,6 +1,6 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-02T10:10:41+00:00",
+  "updatedAt": "2027-01-02T10:24:24+00:00",
   "totalBooks": 2,
   "totalQuestions": 2345,
   "totalUniqueSvgs": 260,
@@ -32,105 +32,198 @@
         {
           "chapterNo": 1,
           "chapterCode": "UNIT_chemical-reactions-and-equations",
+          "unitSlug": "chemical-reactions-and-equations",
           "unitName": "Chemical Reactions and Equations",
           "chapterTitle": "Chemical Reactions and Equations",
           "questionCount": 88,
           "testSetCount": 5,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            8
+          ],
           "svgCount": 12
         },
         {
           "chapterNo": 2,
           "chapterCode": "UNIT_acids-bases-and-salts",
+          "unitSlug": "acids-bases-and-salts",
           "unitName": "Acids, Bases and Salts",
           "chapterTitle": "Acids, Bases and Salts",
           "questionCount": 127,
           "testSetCount": 7,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            7
+          ],
           "svgCount": 15
         },
         {
           "chapterNo": 3,
           "chapterCode": "UNIT_metals-and-non-metals",
+          "unitSlug": "metals-and-non-metals",
           "unitName": "Metals and Non-metals",
           "chapterTitle": "Metals and Non-metals",
           "questionCount": 115,
           "testSetCount": 6,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            15
+          ],
           "svgCount": 16
         },
         {
           "chapterNo": 4,
           "chapterCode": "UNIT_carbon-and-its-compounds",
+          "unitSlug": "carbon-and-its-compounds",
           "unitName": "Carbon and its Compounds",
           "chapterTitle": "Carbon and its Compounds",
           "questionCount": 135,
           "testSetCount": 7,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            15
+          ],
           "svgCount": 10
         },
         {
           "chapterNo": 5,
           "chapterCode": "UNIT_life-processes",
+          "unitSlug": "life-processes",
           "unitName": "Life Processes",
           "chapterTitle": "Life Processes",
           "questionCount": 163,
           "testSetCount": 9,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            3
+          ],
           "svgCount": 16
         },
         {
           "chapterNo": 7,
           "chapterCode": "UNIT_control-and-coordination",
+          "unitSlug": "control-and-coordination",
           "unitName": "Control and Coordination",
           "chapterTitle": "Control and Coordination",
           "questionCount": 91,
           "testSetCount": 5,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            11
+          ],
           "svgCount": 12
         },
         {
           "chapterNo": 8,
           "chapterCode": "UNIT_how-do-organisms-reproduce",
+          "unitSlug": "how-do-organisms-reproduce",
           "unitName": "How do Organisms Reproduce?",
           "chapterTitle": "How do Organisms Reproduce?",
           "questionCount": 110,
           "testSetCount": 6,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            10
+          ],
           "svgCount": 10
         },
         {
           "chapterNo": 9,
           "chapterCode": "UNIT_heredity",
+          "unitSlug": "heredity",
           "unitName": "Heredity",
           "chapterTitle": "Heredity",
           "questionCount": 46,
           "testSetCount": 3,
+          "setCounts": [
+            20,
+            20,
+            6
+          ],
           "svgCount": 5
         },
         {
           "chapterNo": 10,
           "chapterCode": "UNIT_light-reflection-and-refraction",
+          "unitSlug": "light-reflection-and-refraction",
           "unitName": "Light – Reflection and Refraction",
           "chapterTitle": "Light – Reflection and Refraction",
           "questionCount": 146,
           "testSetCount": 8,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            6
+          ],
           "svgCount": 9
         },
         {
           "chapterNo": 12,
           "chapterCode": "UNIT_the-human-eye-and-the-colourful-world",
+          "unitSlug": "the-human-eye-and-the-colourful-world",
           "unitName": "The Human Eye and the Colourful World",
           "chapterTitle": "The Human Eye and the Colourful World",
           "questionCount": 32,
           "testSetCount": 2,
+          "setCounts": [
+            20,
+            12
+          ],
           "svgCount": 0
         },
         {
           "chapterNo": 13,
           "chapterCode": "UNIT_electricity",
+          "unitSlug": "electricity",
           "unitName": "Electricity",
           "chapterTitle": "Electricity",
           "questionCount": 8,
           "testSetCount": 1,
+          "setCounts": [
+            8
+          ],
           "svgCount": 0
         }
       ],
       "dataUrl": "./data/books/SUB_SCH_C10_BIOLOGY.json",
-      "svgsUrl": "./data/svgs/SUB_SCH_C10_BIOLOGY.json"
+      "svgsUrl": "./data/svgs/SUB_SCH_C10_BIOLOGY.json",
+      "setsBaseUrl": "./data/sets/SUB_SCH_C10_BIOLOGY"
     },
     {
       "subjectId": "SUB_SCH_C12_BIOLOGY",
@@ -161,132 +254,245 @@
         {
           "chapterNo": 0,
           "chapterCode": "UNIT_introduction-scientist-biographies",
+          "unitSlug": "introduction-scientist-biographies",
           "unitName": "Introduction & Scientist Biographies",
           "chapterTitle": "Introduction & Scientist Biographies",
           "questionCount": 8,
           "testSetCount": 1,
+          "setCounts": [
+            8
+          ],
           "svgCount": 0
         },
         {
           "chapterNo": 1,
           "chapterCode": "UNIT_sexual-reproduction-in-flowering-plants",
+          "unitSlug": "sexual-reproduction-in-flowering-plants",
           "unitName": "Sexual Reproduction In Flowering Plants",
           "chapterTitle": "Sexual Reproduction In Flowering Plants",
           "questionCount": 139,
           "testSetCount": 7,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            19
+          ],
           "svgCount": 22
         },
         {
           "chapterNo": 2,
           "chapterCode": "UNIT_human-reproduction",
+          "unitSlug": "human-reproduction",
           "unitName": "Human Reproduction",
           "chapterTitle": "Human Reproduction",
           "questionCount": 109,
           "testSetCount": 6,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            9
+          ],
           "svgCount": 20
         },
         {
           "chapterNo": 3,
           "chapterCode": "UNIT_reproductive-health",
+          "unitSlug": "reproductive-health",
           "unitName": "Reproductive Health",
           "chapterTitle": "Reproductive Health",
           "questionCount": 64,
           "testSetCount": 4,
+          "setCounts": [
+            20,
+            20,
+            20,
+            4
+          ],
           "svgCount": 3
         },
         {
           "chapterNo": 4,
           "chapterCode": "UNIT_principles-of-inheritance-and-variation",
+          "unitSlug": "principles-of-inheritance-and-variation",
           "unitName": "Principles Of Inheritance And Variation",
           "chapterTitle": "Principles Of Inheritance And Variation",
           "questionCount": 135,
           "testSetCount": 7,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            15
+          ],
           "svgCount": 24
         },
         {
           "chapterNo": 5,
           "chapterCode": "UNIT_molecular-basis-of-inheritance",
+          "unitSlug": "molecular-basis-of-inheritance",
           "unitName": "Molecular Basis Of Inheritance",
           "chapterTitle": "Molecular Basis Of Inheritance",
           "questionCount": 159,
           "testSetCount": 8,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            19
+          ],
           "svgCount": 24
         },
         {
           "chapterNo": 6,
           "chapterCode": "UNIT_evolution",
+          "unitSlug": "evolution",
           "unitName": "Evolution",
           "chapterTitle": "Evolution",
           "questionCount": 93,
           "testSetCount": 5,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            13
+          ],
           "svgCount": 10
         },
         {
           "chapterNo": 7,
           "chapterCode": "UNIT_human-health-and-disease",
+          "unitSlug": "human-health-and-disease",
           "unitName": "Human Health And Disease",
           "chapterTitle": "Human Health And Disease",
           "questionCount": 151,
           "testSetCount": 8,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            20,
+            11
+          ],
           "svgCount": 12
         },
         {
           "chapterNo": 8,
           "chapterCode": "UNIT_microbes-in-human-welfare",
+          "unitSlug": "microbes-in-human-welfare",
           "unitName": "Microbes In Human Welfare",
           "chapterTitle": "Microbes In Human Welfare",
           "questionCount": 73,
           "testSetCount": 4,
+          "setCounts": [
+            20,
+            20,
+            20,
+            13
+          ],
           "svgCount": 6
         },
         {
           "chapterNo": 9,
           "chapterCode": "UNIT_biotechnology-principles-and-processes",
+          "unitSlug": "biotechnology-principles-and-processes",
           "unitName": "Biotechnology : Principles And Processes",
           "chapterTitle": "Biotechnology : Principles And Processes",
           "questionCount": 71,
           "testSetCount": 4,
+          "setCounts": [
+            20,
+            20,
+            20,
+            11
+          ],
           "svgCount": 11
         },
         {
           "chapterNo": 10,
           "chapterCode": "UNIT_biotechnology-and-its-applications",
+          "unitSlug": "biotechnology-and-its-applications",
           "unitName": "Biotechnology And Its Applications",
           "chapterTitle": "Biotechnology And Its Applications",
           "questionCount": 76,
           "testSetCount": 4,
+          "setCounts": [
+            20,
+            20,
+            20,
+            16
+          ],
           "svgCount": 6
         },
         {
           "chapterNo": 11,
           "chapterCode": "UNIT_organisms-and-populations",
+          "unitSlug": "organisms-and-populations",
           "unitName": "Organisms And Populations",
           "chapterTitle": "Organisms And Populations",
           "questionCount": 90,
           "testSetCount": 5,
+          "setCounts": [
+            20,
+            20,
+            20,
+            20,
+            10
+          ],
           "svgCount": 9
         },
         {
           "chapterNo": 12,
           "chapterCode": "UNIT_ecosystem",
+          "unitSlug": "ecosystem",
           "unitName": "Ecosystem",
           "chapterTitle": "Ecosystem",
           "questionCount": 52,
           "testSetCount": 3,
+          "setCounts": [
+            20,
+            20,
+            12
+          ],
           "svgCount": 6
         },
         {
           "chapterNo": 13,
           "chapterCode": "UNIT_biodiversity-and-conservation",
+          "unitSlug": "biodiversity-and-conservation",
           "unitName": "Biodiversity And Conservation",
           "chapterTitle": "Biodiversity And Conservation",
           "questionCount": 64,
           "testSetCount": 4,
+          "setCounts": [
+            20,
+            20,
+            20,
+            4
+          ],
           "svgCount": 2
         }
       ],
       "dataUrl": "./data/books/SUB_SCH_C12_BIOLOGY.json",
-      "svgsUrl": "./data/svgs/SUB_SCH_C12_BIOLOGY.json"
+      "svgsUrl": "./data/svgs/SUB_SCH_C12_BIOLOGY.json",
+      "setsBaseUrl": "./data/sets/SUB_SCH_C12_BIOLOGY"
     }
   ]
 }
