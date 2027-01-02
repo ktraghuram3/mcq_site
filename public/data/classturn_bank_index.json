@@ -1,9 +1,9 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-02T08:02:01+00:00",
+  "updatedAt": "2027-01-02T08:29:33+00:00",
   "totalBooks": 2,
-  "totalQuestions": 2034,
-  "totalUniqueSvgs": 196,
+  "totalQuestions": 2110,
+  "totalUniqueSvgs": 214,
   "books": [
     {
       "subjectId": "SUB_SCH_C10_BIOLOGY",
@@ -23,11 +23,11 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 750,
+      "totalQuestions": 826,
       "totalUnits": 11,
-      "totalTestSets": 43,
-      "totalUniqueSvgs": 41,
-      "blindVerifiedCount": 750,
+      "totalTestSets": 46,
+      "totalUniqueSvgs": 59,
+      "blindVerifiedCount": 826,
       "chapters": [
         {
           "chapterNo": 1,
@@ -52,27 +52,27 @@
           "chapterCode": "UNIT_metals-and-non-metals",
           "unitName": "Metals and Non-metals",
           "chapterTitle": "Metals and Non-metals",
-          "questionCount": 105,
+          "questionCount": 115,
           "testSetCount": 6,
-          "svgCount": 14
+          "svgCount": 16
         },
         {
           "chapterNo": 4,
           "chapterCode": "UNIT_carbon-and-its-compounds",
           "unitName": "Carbon and its Compounds",
           "chapterTitle": "Carbon and its Compounds",
-          "questionCount": 93,
-          "testSetCount": 5,
-          "svgCount": 0
+          "questionCount": 135,
+          "testSetCount": 7,
+          "svgCount": 10
         },
         {
           "chapterNo": 5,
           "chapterCode": "UNIT_life-processes",
           "unitName": "Life Processes",
           "chapterTitle": "Life Processes",
-          "questionCount": 88,
-          "testSetCount": 5,
-          "svgCount": 0
+          "questionCount": 112,
+          "testSetCount": 6,
+          "svgCount": 6
         },
         {
           "chapterNo": 7,
