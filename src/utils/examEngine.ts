@@ -106,8 +106,6 @@ export function classifyQuestionTimeBehavior(
 export function computeTimeAnalytics(
   questions: McqQuestion[],
   responses: Record<string, QuestionResponse>,
-  accuracy: number,
-  percentage: number,
   totalDurationSeconds: number
 ): TimeAnalyticsSummary {
   let trackedSecondsSum = 0;
@@ -141,20 +139,11 @@ export function computeTimeAnalytics(
       ? roundScore(totalDurationSeconds / questions.length)
       : 0;
 
-  // Deterministic calibrated batch peer benchmark percentile (transparently labeled as Peer Benchmark)
-  const composite = percentage * 0.65 + accuracy * 0.35;
-  const estimatedPercentile =
-    trackedAttempted === 0
-      ? 0
-      : roundScore(Math.min(99.6, Math.max(8.5, 10 + composite * 0.89)));
-
   return {
     avgSecondsPerQuestion,
     optimalCount,
     rushedCount,
     overtimeCount,
-    estimatedPercentile,
-    batchBenchmarkSeconds: 42,
   };
 }
 
@@ -298,13 +287,7 @@ export function evaluateTestAttempt(params: {
   );
 
   const bloomsBreakdown = computeBloomsTierBreakdownMultiFormat(questions, responses);
-  const timeAnalytics = computeTimeAnalytics(
-    questions,
-    responses,
-    accuracy,
-    percentage,
-    durationSeconds
-  );
+  const timeAnalytics = computeTimeAnalytics(questions, responses, durationSeconds);
 
   return {
     id: attemptId,

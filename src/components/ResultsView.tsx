@@ -10,7 +10,6 @@ import {
   RotateCcw,
   ShieldCheck,
   ShieldAlert,
-  TrendingUp,
   XCircle,
 } from 'lucide-react';
 import type { LanguageDisplayMode, McqQuestion, TestAttemptResult } from '../types/portal';
@@ -26,7 +25,6 @@ import {
 } from '../utils/examEngine';
 import {
   classifyQuestionBlooms,
-  formatPublicLicenseLabel,
   formatPyqLabel,
   getQuestionPyqInfo,
 } from '../utils/bloomsTaxonomy';
@@ -76,8 +74,6 @@ export function ResultsView({
       computeTimeAnalytics(
         orderedQuestions,
         result.responses,
-        result.accuracy,
-        result.percentage,
         result.durationSeconds
       ),
     [result, orderedQuestions]
@@ -121,7 +117,7 @@ export function ResultsView({
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#DCE5E4] text-sm font-semibold text-[#1C1E21] hover:border-[#167C73] transition-colors whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Exam Catalog</span>
+            <span>Question Bank</span>
           </button>
           <button
             type="button"
@@ -179,62 +175,38 @@ export function ResultsView({
         </div>
       </section>
 
-      {/* Time Behavior Analytics, Estimated Peer Benchmark & CBT Integrity Strip */}
+      {/* Real Pacing & Session Summary Strip */}
       <section
-        aria-label="Behavioral time analytics and peer benchmark"
-        className="bg-white rounded-2xl border border-[#DCE5E4] p-5 mb-8"
+        aria-label="Session pacing summary"
+        className="bg-white rounded-2xl border border-[#CED0D4] p-5 mb-8"
       >
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 tabular-nums">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 tabular-nums">
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#EEF7F6] text-[#167C73] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-lg bg-[#F0F2F5] text-[#167C73] flex items-center justify-center shrink-0">
               <Clock className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-xs font-semibold text-[#5A6570]">
-                Per-Question Pacing vs Batch Benchmark
-              </p>
+              <p className="text-xs font-semibold text-[#65676B]">Per-Question Pacing</p>
               <p className="font-mono-tabular font-bold text-lg text-[#1C1E21] mt-0.5">
-                {timeAnalytics.avgSecondsPerQuestion}s / Q{' '}
-                <span className="text-xs font-normal text-[#5A6570]">
-                  (Benchmark: {timeAnalytics.batchBenchmarkSeconds}s)
-                </span>
+                {timeAnalytics.avgSecondsPerQuestion}s / Q
               </p>
-              <p className="text-xs text-[#5A6570] mt-1">
+              <p className="text-xs text-[#65676B] mt-1">
                 <span className="font-semibold text-[#059669]">
                   {timeAnalytics.optimalCount} Optimal
                 </span>
-                <span className="mx-1.5 text-[#CBD6D8]">·</span>
+                <span className="mx-1.5 text-[#CED0D4]">·</span>
                 <span className="font-semibold text-[#B45309]">
                   {timeAnalytics.rushedCount} Rushed (&lt;10s wrong)
                 </span>
-                <span className="mx-1.5 text-[#CBD6D8]">·</span>
+                <span className="mx-1.5 text-[#CED0D4]">·</span>
                 <span className="font-semibold text-[#DC2626]">
-                  {timeAnalytics.overtimeCount} Overtime Traps
+                  {timeAnalytics.overtimeCount} Overtime (&gt;75s)
                 </span>
               </p>
             </div>
           </div>
 
-          <div className="flex items-start gap-3 md:border-l md:border-[#EEF2F3] md:pl-5">
-            <div className="w-9 h-9 rounded-lg bg-[#EEF7F6] text-[#167C73] flex items-center justify-center shrink-0">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-xs font-semibold text-[#5A6570]">
-                Estimated Batch Percentile (Peer Benchmark)
-              </p>
-              <p className="font-display font-extrabold text-lg text-[#167C73] mt-0.5">
-                {timeAnalytics.estimatedPercentile > 0
-                  ? `${timeAnalytics.estimatedPercentile}%ile`
-                  : '—'}
-              </p>
-              <p className="text-xs text-[#5A6570] mt-1">
-                Calibrated from net score percentage &amp; accuracy against standard batch norms.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start gap-3 md:border-l md:border-[#EEF2F3] md:pl-5">
+          <div className="flex items-start gap-3 md:border-l md:border-[#E4E6EB] md:pl-5">
             <div
               className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
                 result.mode === 'exam' && tabSwitches > 0
@@ -249,18 +221,18 @@ export function ResultsView({
               )}
             </div>
             <div>
-              <p className="text-xs font-semibold text-[#5A6570]">CBT Exam Proctoring Integrity</p>
+              <p className="text-xs font-semibold text-[#65676B]">Session Mode</p>
               <p className="font-display font-bold text-lg text-[#1C1E21] mt-0.5">
                 {result.mode === 'exam'
                   ? tabSwitches === 0
-                    ? 'Clean Session (0 Switches)'
-                    : `${tabSwitches} Tab Switch${tabSwitches === 1 ? '' : 'es'} Logged`
-                  : 'Practice Mode (Unproctored)'}
+                    ? 'Clean Session (0 Focus Switches)'
+                    : `${tabSwitches} Focus Switch${tabSwitches === 1 ? '' : 'es'}`
+                  : 'Practice Mode'}
               </p>
-              <p className="text-xs text-[#5A6570] mt-1">
+              <p className="text-xs text-[#65676B] mt-1">
                 {result.mode === 'exam'
-                  ? 'Window visibility changes during Timed CBT are reported to ClassTurn ERP.'
-                  : 'Switch to Timed CBT Exam mode for proctored exam simulation.'}
+                  ? 'Timed mock test completed.'
+                  : 'Self-paced practice with instant explanations.'}
               </p>
             </div>
           </div>
@@ -444,14 +416,10 @@ export function ResultsView({
                       )}
                       <span aria-hidden="true">·</span>
                       <span className="font-semibold text-[#167C73]">{blooms.shortLabel}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>{formatPyqLabel(pyq)}</span>
-                      {q.blindVerified && (
+                      {pyq.askedPreviously && (
                         <>
                           <span aria-hidden="true">·</span>
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F0F2F5] border border-[#CED0D4] text-[11px] font-semibold text-[#167C73]">
-                            ✓ Blind-Verified
-                          </span>
+                          <span className="font-semibold text-[#167C73]">{formatPyqLabel(pyq)}</span>
                         </>
                       )}
                       {secSpent > 0 && (
@@ -723,17 +691,6 @@ export function ResultsView({
                         <McqVisualMedia media={q.explanationMedia} />
                       </div>
                     )}
-
-                    {q.verifiedEvidenceQuote && (
-                      <div className="pt-2 border-t border-[#E4E6EB] text-xs text-[#65676B]">
-                        <strong className="text-[#167C73] mr-1">✓ Verified Evidence Citation:</strong>
-                        <span>&ldquo;{q.verifiedEvidenceQuote}&rdquo;</span>
-                      </div>
-                    )}
-
-                    <p className="text-xs text-[#7C8994]">
-                      Content License: {formatPublicLicenseLabel(q.license)}
-                    </p>
                   </div>
                 </article>
               );

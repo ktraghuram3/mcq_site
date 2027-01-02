@@ -34,33 +34,25 @@ const BLOOMS_TIER_MAP: Record<BloomsLevel, DifficultyTier> = {
 };
 
 const BLOOMS_SUMMARY_MAP: Record<BloomsLevel, string> = {
-  Remember: 'Recall core definitions, facts, constants, and statutory articles.',
-  Understand: 'Explain principles, classify relationships, and interpret standard concepts.',
-  Apply: 'Execute formulas, procedures, and laws in numerical or practical contexts.',
-  Analyze: 'Compare mechanisms, trace multi-step dependencies, and interpret graphs/diagrams.',
-  Evaluate: 'Judge edge cases, multi-concept trade-offs, and optimal system decisions.',
-  Create: 'Synthesize multi-domain constraints to formulate or design novel solutions.',
+  Remember: 'Recall core definitions, facts, constants, and principles.',
+  Understand: 'Explain concepts, classify relationships, and interpret standard ideas.',
+  Apply: 'Apply formulas, procedures, and rules in practical contexts.',
+  Analyze: 'Compare mechanisms, trace multi-step dependencies, and interpret diagrams.',
+  Evaluate: 'Judge edge cases, multi-concept trade-offs, and optimal decisions.',
+  Create: 'Synthesize multi-domain constraints to formulate solutions.',
 };
-
-function hashIndex(input: string): number {
-  let hash = 0;
-  for (let i = 0; i < input.length; i += 1) {
-    hash = (hash * 31 + input.charCodeAt(i)) >>> 0;
-  }
-  return hash;
-}
 
 export function classifyQuestionBlooms(q: McqQuestion): BloomsClassification {
   let bloomsLevel: BloomsLevel;
 
   if (q.bloomsLevel) {
     bloomsLevel = q.bloomsLevel;
-  } else if (q.difficulty === 'Foundation') {
-    bloomsLevel = hashIndex(q.id) % 2 === 0 ? 'Remember' : 'Understand';
-  } else if (q.difficulty === 'Advanced') {
-    bloomsLevel = hashIndex(q.id) % 3 === 0 ? 'Create' : 'Evaluate';
+  } else if (q.difficultyTier === 'Easy' || q.difficulty === 'Foundation') {
+    bloomsLevel = 'Understand';
+  } else if (q.difficultyTier === 'Hard' || q.difficulty === 'Advanced') {
+    bloomsLevel = 'Analyze';
   } else {
-    bloomsLevel = hashIndex(q.id) % 2 === 0 ? 'Apply' : 'Analyze';
+    bloomsLevel = 'Apply';
   }
 
   const difficultyTier: DifficultyTier = q.difficultyTier ?? BLOOMS_TIER_MAP[bloomsLevel];
@@ -75,46 +67,18 @@ export function classifyQuestionBlooms(q: McqQuestion): BloomsClassification {
   };
 }
 
-const STREAM_PYQ_EXAMS: Record<McqQuestion['categoryId'], string[]> = {
-  engineering: ['JEE Main', 'JEE Advanced', 'BITSAT'],
-  medical: ['NEET UG', 'AIIMS', 'NEET PG'],
-  'civil-services': ['UPSC CSE Prelims', 'UPSC CDS', 'UPPSC PCS'],
-  gate: ['GATE CS', 'GATE EC/EE', 'GATE ME'],
-  'ssc-railways': ['SSC CGL Tier-1', 'RRB NTPC', 'SSC CHSL'],
-  banking: ['IBPS PO', 'SBI PO', 'RBI Grade B'],
-  'management-law': ['CAT', 'CLAT UG', 'CUET UG'],
-  'commerce-teaching': ['CA Foundation', 'UGC NET Paper 1', 'CTET'],
-  'school-foundation': ['CBSE Class 10 Board', 'CBSE Class 12 Board', 'NTSE Stage-1', 'NSO / IMO'],
-};
-
-const PYQ_YEARS = [2019, 2020, 2021, 2022, 2023, 2024] as const;
-
 export function getQuestionPyqInfo(q: McqQuestion): PyqInfo {
-  if (q.pyq) return q.pyq;
-
-  const h = hashIndex(q.id);
-  // Roughly 55% of curated Indian exam questions represent previously asked exam-pattern items
-  const askedPreviously = h % 10 < 6;
-  if (!askedPreviously) {
-    return { askedPreviously: false };
+  if (q.pyq && q.pyq.askedPreviously === true && q.pyq.examTag) {
+    return q.pyq;
   }
-
-  const exams = STREAM_PYQ_EXAMS[q.categoryId] ?? ['All-India CBT'];
-  const examTag = exams[h % exams.length];
-  const year = PYQ_YEARS[(h >> 3) % PYQ_YEARS.length];
-
-  return {
-    askedPreviously: true,
-    examTag,
-    year,
-  };
+  return { askedPreviously: false };
 }
 
 export function formatPyqLabel(pyq: PyqInfo): string {
-  if (!pyq.askedPreviously) return 'Practice Item';
-  if (pyq.examTag && pyq.year) return `Previously Asked · ${pyq.examTag} ${pyq.year}`;
-  if (pyq.examTag) return `Previously Asked · ${pyq.examTag}`;
-  return 'Previously Asked (PYQ)';
+  if (!pyq.askedPreviously) return '';
+  if (pyq.examTag && pyq.year) return `${pyq.examTag} ${pyq.year}`;
+  if (pyq.examTag) return pyq.examTag;
+  return 'PYQ';
 }
 
 export function hasQuestionVisualMedia(q: McqQuestion): boolean {
@@ -123,14 +87,6 @@ export function hasQuestionVisualMedia(q: McqQuestion): boolean {
     return true;
   }
   return false;
-}
-
-export function formatPublicLicenseLabel(license: string): string {
-  const lower = license.toLowerCase();
-  if (lower.includes('cc0')) return 'CC0 1.0 Public Domain';
-  if (lower.includes('cc-by-sa')) return 'CC-BY-SA 4.0';
-  if (lower.includes('cc-by')) return 'CC-BY 4.0';
-  return 'CC-BY 4.0 Adapted';
 }
 
 export function enrichMcqQuestion(q: McqQuestion): McqQuestion {

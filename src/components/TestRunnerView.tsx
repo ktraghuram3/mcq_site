@@ -39,7 +39,6 @@ import {
 } from '../utils/examEngine';
 import {
   classifyQuestionBlooms,
-  formatPublicLicenseLabel,
   formatPyqLabel,
   getQuestionPyqInfo,
 } from '../utils/bloomsTaxonomy';
@@ -60,7 +59,6 @@ export interface ActiveTestConfig {
 
 interface TestRunnerViewProps {
   config: ActiveTestConfig;
-  studentLabel: string;
   bookmarkedIds: string[];
   onToggleBookmark: (questionId: string) => void;
   onReportQuestionIssue: (report: Omit<QuestionIssueReport, 'id' | 'reportedAt' | 'status'>) => void;
@@ -84,7 +82,6 @@ const REPORT_REASONS: QuestionIssueReport['reason'][] = [
 
 export function TestRunnerView({
   config,
-  studentLabel,
   bookmarkedIds,
   onToggleBookmark,
   onReportQuestionIssue,
@@ -336,12 +333,12 @@ export function TestRunnerView({
       examName: config.examName,
       subject: currentQuestion.subject,
       reason: reportReason,
-      details: reportDetails.trim() || 'Flagged by student during CBT session.',
-      reportedBy: studentLabel,
+      details: reportDetails.trim() || 'Flagged by student during practice session.',
+      reportedBy: 'Student',
     });
     setReportOpen(false);
     setReportDetails('');
-    setReportSubmittedNotice('Question issue logged for Faculty & ERP review.');
+    setReportSubmittedNotice('Question issue recorded. Thank you for reporting.');
     window.setTimeout(() => setReportSubmittedNotice(null), 4000);
   };
 
@@ -496,8 +493,8 @@ export function TestRunnerView({
           <span className="inline-flex items-center gap-2 font-medium">
             <ShieldAlert className="w-4 h-4 shrink-0 text-[#D97706]" />
             <span>
-              Focus-switch detected ({tabSwitchCount} time{tabSwitchCount === 1 ? '' : 's'}). Tab
-              switches during Timed CBT Exams are logged on your ClassTurn ERP integrity report.
+              Focus-switch detected ({tabSwitchCount} time{tabSwitchCount === 1 ? '' : 's'}) during
+              this Timed Mock Test.
             </span>
           </span>
           <button
@@ -555,26 +552,18 @@ export function TestRunnerView({
                   </div>
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5A6570] tabular-nums">
                     <span className={`font-semibold ${tierColor}`}>{blooms.shortLabel}</span>
-                    <span aria-hidden="true">·</span>
-                    <span
-                      className={
-                        pyq.askedPreviously ? 'font-semibold text-[#167C73]' : 'text-[#5A6570]'
-                      }
-                    >
-                      {formatPyqLabel(pyq)}
-                    </span>
+                    {pyq.askedPreviously && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-[#167C73]">
+                          {formatPyqLabel(pyq)}
+                        </span>
+                      </>
+                    )}
                     <span aria-hidden="true">·</span>
                     <span className="font-mono-tabular text-[#1C1E21]">
                       Time on Q: {formatTimer(currentQuestionSeconds)}
                     </span>
-                    {currentQuestion.blindVerified && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#F0F2F5] border border-[#CED0D4] text-[11px] font-semibold text-[#167C73]">
-                          ✓ Blind-Verified
-                        </span>
-                      </>
-                    )}
                     {currentQuestion.chapterTitle && (
                       <>
                         <span aria-hidden="true">·</span>
@@ -755,8 +744,7 @@ export function TestRunnerView({
                       </p>
                     ) : (
                       <p className="text-xs text-[#5A6570]">
-                        हिन्दी अनुवाद इस प्रश्न के लिए निर्माणाधीन है — English stem shown above.
-                        (Full bilingual Hindi text is live on all Multi-Format Pro CBT items.)
+                        हिन्दी अनुवाद इस प्रश्न के लिए उपलब्ध नहीं है।
                       </p>
                     )}
                   </div>
@@ -1115,19 +1103,8 @@ export function TestRunnerView({
                         <McqVisualMedia media={currentQuestion.explanationMedia} />
                       </div>
                     )}
-
-                    {currentQuestion.verifiedEvidenceQuote && (
-                      <div className="pt-2.5 border-t border-[#E4E6EB] text-xs text-[#65676B]">
-                        <strong className="text-[#167C73] mr-1">✓ Verified Evidence Citation:</strong>
-                        <span>&ldquo;{currentQuestion.verifiedEvidenceQuote}&rdquo;</span>
-                      </div>
-                    )}
                   </div>
                 )}
-
-                <p className="mt-6 text-xs text-[#7C8994]">
-                  Content License: {formatPublicLicenseLabel(currentQuestion.license)}
-                </p>
               </>
             )}
           </div>
@@ -1343,7 +1320,7 @@ export function TestRunnerView({
               </button>
             </div>
             <p className="text-xs text-[#5A6570] mb-4">
-              Flagged items are routed directly to ClassTurn ERP Faculty &amp; Mentors for review.
+              Help improve this question by reporting any error or unclear wording.
             </p>
 
             <div className="space-y-4">
@@ -1401,7 +1378,7 @@ export function TestRunnerView({
                 onClick={handleSubmitIssueReport}
                 className="px-4 py-2 rounded-lg bg-[#167C73] hover:bg-[#0F625A] text-white text-xs font-semibold"
               >
-                Submit Report to Faculty
+                Submit Report
               </button>
             </div>
           </div>

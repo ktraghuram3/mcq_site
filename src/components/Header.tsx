@@ -7,15 +7,15 @@ interface HeaderProps {
   onNavigate: (tab: PortalTab) => void;
   onQuickMock: () => void;
   isTestActive: boolean;
+  hasQuestions: boolean;
   darkMode: boolean;
   onToggleTheme: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: PortalTab; label: string }> = [
   { id: 'home', label: 'Home' },
-  { id: 'catalog', label: 'Exam Catalog' },
+  { id: 'catalog', label: 'Question Bank' },
   { id: 'progress', label: 'My Progress' },
-  { id: 'erp', label: 'Faculty & ERP' },
 ];
 
 export function Header({
@@ -23,6 +23,7 @@ export function Header({
   onNavigate,
   onQuickMock,
   isTestActive,
+  hasQuestions,
   darkMode,
   onToggleTheme,
 }: HeaderProps) {
@@ -36,12 +37,11 @@ export function Header({
   return (
     <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-sm border-b border-[#E4E6EB]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Zone 1: Back to ClassTurn + Brand Wordmark */}
         <div className="flex items-center gap-3 shrink-0">
           <a
             href="/"
             className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#CED0D4] text-xs font-semibold text-[#1C1E21] hover:border-[#167C73] hover:text-[#167C73] transition-colors whitespace-nowrap shrink-0"
-            title="Back to ClassTurn Platform Home"
+            title="Back to ClassTurn"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>ClassTurn</span>
@@ -65,7 +65,6 @@ export function Header({
           </button>
         </div>
 
-        {/* Zone 2: 4 clean single-line navigation links */}
         <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
           {NAV_ITEMS.map((item) => {
             const isCurrent =
@@ -89,7 +88,6 @@ export function Header({
           })}
         </nav>
 
-        {/* Zone 3: Theme Toggle + Primary CTA + Mobile menu trigger */}
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
@@ -103,8 +101,9 @@ export function Header({
 
           <button
             type="button"
+            disabled={!isTestActive && !hasQuestions}
             onClick={onQuickMock}
-            className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-semibold text-white bg-[#167C73] hover:bg-[#0F5C54] rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#167C73]"
+            className="hidden sm:inline-flex items-center justify-center px-4 py-2 text-sm font-semibold text-white bg-[#167C73] hover:bg-[#0F5C54] disabled:opacity-50 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#167C73]"
           >
             {isTestActive ? 'Resume Test' : 'Quick Mock Test'}
           </button>
@@ -121,7 +120,6 @@ export function Header({
         </div>
       </div>
 
-      {/* Mobile navigation drawer */}
       {mobileMenuOpen && (
         <div className="md:hidden border-t border-[#E4E6EB] bg-white px-4 py-3 space-y-1">
           <a
@@ -129,7 +127,7 @@ export function Header({
             className="flex items-center gap-2 w-full text-left px-3 py-2.5 rounded-lg text-sm font-semibold text-[#167C73] hover:bg-[#F0F2F5]"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Back to ClassTurn Home</span>
+            <span>Back to ClassTurn</span>
           </a>
           {NAV_ITEMS.map((item) => {
             const isCurrent = activeTab === item.id;
@@ -151,11 +149,12 @@ export function Header({
           <div className="pt-2">
             <button
               type="button"
+              disabled={!isTestActive && !hasQuestions}
               onClick={() => {
                 setMobileMenuOpen(false);
                 onQuickMock();
               }}
-              className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#167C73] hover:bg-[#0F5C54] rounded-lg transition-colors"
+              className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-[#167C73] hover:bg-[#0F5C54] disabled:opacity-50 rounded-lg transition-colors"
             >
               {isTestActive ? 'Resume Test' : 'Quick Mock Test'}
             </button>

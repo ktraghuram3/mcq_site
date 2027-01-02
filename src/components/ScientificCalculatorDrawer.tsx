@@ -76,7 +76,7 @@ export function ScientificCalculatorDrawer({
   return (
     <div
       role="dialog"
-      aria-label="Virtual GATE Scientific Calculator"
+      aria-label="Scientific Calculator"
       className="fixed bottom-4 right-4 z-40 w-[330px] max-w-[calc(100vw-2rem)] bg-white rounded-2xl border border-[#167C73] shadow-2xl overflow-hidden"
     >
       {/* Header */}
@@ -84,7 +84,7 @@ export function ScientificCalculatorDrawer({
         <div className="flex items-center gap-2">
           <Calculator className="w-4 h-4 shrink-0" />
           <span className="font-display font-bold text-xs tracking-wide">
-            Virtual GATE Scientific Calculator
+            Scientific Calculator
           </span>
         </div>
         <div className="flex items-center gap-1.5">

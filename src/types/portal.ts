@@ -1,4 +1,4 @@
-export type PortalTab = 'home' | 'catalog' | 'progress' | 'erp' | 'test' | 'results';
+export type PortalTab = 'home' | 'catalog' | 'progress' | 'test' | 'results';
 
 export type ExamCategoryId =
   | 'engineering'
@@ -274,8 +274,6 @@ export interface TimeAnalyticsSummary {
   optimalCount: number;
   rushedCount: number;
   overtimeCount: number;
-  estimatedPercentile: number;
-  batchBenchmarkSeconds: number;
 }
 
 export interface QuestionIssueReport {

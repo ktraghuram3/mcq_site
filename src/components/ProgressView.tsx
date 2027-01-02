@@ -6,18 +6,12 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  Loader2,
-  Send,
   SlidersHorizontal,
   Target,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
-import type {
-  ErpStudentContext,
-  McqQuestion,
-  TestAttemptResult,
-} from '../types/portal';
+import type { McqQuestion, TestAttemptResult } from '../types/portal';
 import {
   computeStudentPerformanceProfile,
   formatQuestionFormatLabel,
@@ -35,9 +29,6 @@ interface ProgressViewProps {
   attempts: TestAttemptResult[];
   allQuestions: McqQuestion[];
   bookmarkedIds: string[];
-  erpStudent: ErpStudentContext;
-  onSyncReportToErp: () => Promise<{ ok: boolean; statusText: string }>;
-  onOpenErpHub: () => void;
   onPracticeMistakes: (missedQuestionIds: string[]) => void;
   onViewAttempt: (attempt: TestAttemptResult) => void;
   onToggleBookmark: (questionId: string) => void;
@@ -52,9 +43,6 @@ export function ProgressView({
   attempts,
   allQuestions,
   bookmarkedIds,
-  erpStudent,
-  onSyncReportToErp,
-  onOpenErpHub,
   onPracticeMistakes,
   onViewAttempt,
   onToggleBookmark,
@@ -63,11 +51,6 @@ export function ProgressView({
   onOpenQBankBuilder,
 }: ProgressViewProps) {
   const [revealedIds, setRevealedIds] = useState<Record<string, boolean>>({});
-  const [isSyncingErp, setIsSyncingErp] = useState(false);
-  const [syncFeedback, setSyncFeedback] = useState<{
-    ok: boolean;
-    message: string;
-  } | null>(null);
 
   const bookmarkedQuestions = useMemo(
     () => allQuestions.filter((q) => bookmarkedIds.includes(q.id)),
@@ -81,31 +64,15 @@ export function ProgressView({
 
   const recentTrend = useMemo(() => [...attempts].slice(0, 8).reverse(), [attempts]);
 
-  const handleSyncToErp = async () => {
-    setIsSyncingErp(true);
-    setSyncFeedback(null);
-    try {
-      const res = await onSyncReportToErp();
-      setSyncFeedback({ ok: res.ok, message: res.statusText });
-    } finally {
-      setIsSyncingErp(false);
-    }
-  };
-
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-6">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-[#167C73] mb-1">
-            Student Performance Tracker · Bloom&apos;s Mastery &amp; Revision
-          </p>
           <h1 className="font-display font-extrabold text-2xl sm:text-3xl text-[#1C1E21]">
-            My Performance, Bloom&apos;s Levels &amp; Bookmarks
+            My Progress &amp; Bookmarks
           </h1>
-          <p className="text-xs text-[#5A6570] mt-1.5 tabular-nums">
-            Student: <strong className="text-[#1C1E21]">{erpStudent.studentName}</strong> · Roll{' '}
-            {erpStudent.rollNumber} · Batch {erpStudent.batchCode} · Mentor:{' '}
-            {erpStudent.mentorName}
+          <p className="text-sm text-[#65676B] mt-1">
+            Review your test scores, accuracy trends, missed questions, and saved bookmarks.
           </p>
         </div>
 
@@ -114,170 +81,126 @@ export function ProgressView({
             <button
               type="button"
               onClick={() => onPracticeMistakes(profile.missedQuestionIds)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#167C73] bg-[#EEF7F6] text-[#0F625A] hover:bg-[#167C73] hover:text-white text-xs font-semibold transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#167C73] text-[#167C73] hover:bg-[#167C73] hover:text-white text-xs font-semibold transition-colors whitespace-nowrap"
             >
               <Target className="w-3.5 h-3.5" />
-              <span>Practice {profile.missedQuestionIds.length} Missed Questions</span>
+              <span>Practice {profile.missedQuestionIds.length} Missed</span>
             </button>
           )}
-
-          <button
-            type="button"
-            disabled={isSyncingErp || attempts.length === 0}
-            onClick={handleSyncToErp}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#DCE5E4] hover:border-[#167C73] disabled:opacity-50 text-xs font-semibold text-[#1C1E21] transition-colors whitespace-nowrap"
-          >
-            {isSyncingErp ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#167C73]" />
-            ) : (
-              <Send className="w-3.5 h-3.5 text-[#167C73]" />
-            )}
-            <span>Sync Report to ClassTurn ERP</span>
-          </button>
 
           {attempts.length > 0 && (
             <button
               type="button"
               onClick={onClearHistory}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#DCE5E4] hover:border-[#DC2626] text-xs font-semibold text-[#5A6570] hover:text-[#DC2626] transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#CED0D4] hover:border-[#DC2626] text-xs font-semibold text-[#65676B] hover:text-[#DC2626] transition-colors whitespace-nowrap"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Clear</span>
+              <span>Clear History</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={onOpenQBankBuilder}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#167C73] bg-[#EEF7F6] text-[#0F625A] hover:bg-[#167C73] hover:text-white text-xs font-semibold transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#CED0D4] bg-white hover:border-[#167C73] hover:text-[#167C73] text-xs font-semibold text-[#1C1E21] transition-colors whitespace-nowrap"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Custom QBank Builder</span>
+            <span>Custom Test</span>
           </button>
 
           <button
             type="button"
             onClick={onGoToCatalog}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#167C73] hover:bg-[#0F625A] text-white text-xs font-semibold transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] text-white text-xs font-semibold transition-colors whitespace-nowrap"
           >
-            <span>Take Another Test</span>
+            <span>Take a Test</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
 
-      {syncFeedback && (
-        <div
-          role="status"
-          className={`mb-6 p-3.5 rounded-xl border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${
-            syncFeedback.ok
-              ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#065F46]'
-              : 'bg-[#EEF7F6] border-[#C5E2DF] text-[#0F625A]'
-          }`}
-        >
-          <span>{syncFeedback.message}</span>
-          <button
-            type="button"
-            onClick={onOpenErpHub}
-            className="underline font-semibold whitespace-nowrap"
-          >
-            View ERP Monitor
-          </button>
-        </div>
-      )}
-
-      {/* 5-KPI Student Performance Strip */}
       <section
-        aria-label="Overall student performance"
-        className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-9 tabular-nums"
+        aria-label="Overall performance summary"
+        className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8 tabular-nums"
       >
-        <div className="bg-white rounded-2xl border border-[#DCE5E4] p-5">
-          <p className="text-xs text-[#5A6570] mb-1">Tests Completed</p>
+        <div className="bg-white rounded-2xl border border-[#CED0D4] p-5">
+          <p className="text-xs text-[#65676B] mb-1">Tests Completed</p>
           <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#167C73]">
             {profile.totalTests}
           </p>
         </div>
-        <div className="bg-white rounded-2xl border border-[#DCE5E4] p-5">
-          <p className="text-xs text-[#5A6570] mb-1">Overall Accuracy</p>
+        <div className="bg-white rounded-2xl border border-[#CED0D4] p-5">
+          <p className="text-xs text-[#65676B] mb-1">Overall Accuracy</p>
           <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#1C1E21]">
             {profile.avgAccuracy}%
           </p>
         </div>
-        <div className="bg-white rounded-2xl border border-[#DCE5E4] p-5">
-          <p className="text-xs text-[#5A6570] mb-1">Best Score %</p>
+        <div className="bg-white rounded-2xl border border-[#CED0D4] p-5">
+          <p className="text-xs text-[#65676B] mb-1">Best Score %</p>
           <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#1C1E21]">
             {profile.bestPercentage}%
           </p>
         </div>
-        <div className="bg-white rounded-2xl border border-[#DCE5E4] p-5">
-          <p className="text-xs text-[#5A6570] mb-1">Avg Speed / Q</p>
+        <div className="bg-white rounded-2xl border border-[#CED0D4] p-5">
+          <p className="text-xs text-[#65676B] mb-1">Avg Time / Q</p>
           <p className="font-mono-tabular font-bold text-2xl sm:text-3xl text-[#1C1E21]">
             {profile.avgSecondsPerQuestion}s
           </p>
         </div>
-        <div className="bg-white rounded-2xl border border-[#DCE5E4] p-5 col-span-2 md:col-span-1">
-          <p className="text-xs text-[#5A6570] mb-1">Bookmarked Qs</p>
+        <div className="bg-white rounded-2xl border border-[#CED0D4] p-5 col-span-2 md:col-span-1">
+          <p className="text-xs text-[#65676B] mb-1">Bookmarked</p>
           <p className="font-display font-extrabold text-2xl sm:text-3xl text-[#167C73]">
             {bookmarkedQuestions.length}
           </p>
         </div>
       </section>
 
-      {/* Behavioral Time Pacing Summary Strip */}
       {attempts.length > 0 && (
         <section
-          aria-label="Behavioral time management habits"
-          className="bg-white rounded-2xl border border-[#DCE5E4] px-5 py-4 mb-8 flex flex-wrap items-center justify-between gap-4 text-xs tabular-nums"
+          aria-label="Pacing summary"
+          className="bg-white rounded-2xl border border-[#CED0D4] px-5 py-4 mb-8 flex flex-wrap items-center justify-between gap-4 text-xs tabular-nums"
         >
           <span className="font-semibold text-[#1C1E21]">
-            Behavioral Pacing Profile across {profile.totalTests} Test(s)
+            Pacing across {profile.totalTests} test{profile.totalTests === 1 ? '' : 's'}
           </span>
-          <div className="flex flex-wrap items-center gap-4 text-[#5A6570]">
+          <div className="flex flex-wrap items-center gap-4 text-[#65676B]">
             <span>
               <strong className="text-[#059669]">{profile.totalOptimalAnswers ?? 0}</strong> Optimal
-              Pacing
             </span>
             <span aria-hidden="true">·</span>
             <span>
               <strong className="text-[#B45309]">{profile.totalRushedGuesses ?? 0}</strong> Rushed
-              Guesses (&lt;10s wrong)
+              (&lt;10s wrong)
             </span>
             <span aria-hidden="true">·</span>
             <span>
               <strong className="text-[#DC2626]">{profile.totalOvertimeTraps ?? 0}</strong> Overtime
-              Traps (&gt;75s)
+              (&gt;75s)
             </span>
           </div>
         </section>
       )}
 
-      {/* Bloom's Cognitive Level Mastery + Exam Stream Mastery + Weakest Subjects */}
       {attempts.length > 0 && (
         <section
-          aria-label="Bloom's mastery, stream mastery and subject accuracy analytics"
+          aria-label="Accuracy analytics"
           className="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-10"
         >
-          {/* Bloom's Taxonomy Cognitive Mastery */}
-          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#DCE5E4] p-6">
+          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#CED0D4] p-6">
             <h2 className="font-display font-bold text-base text-[#1C1E21] mb-1">
-              Bloom&apos;s Difficulty Mastery
+              Difficulty Breakdown
             </h2>
-            <p className="text-xs text-[#5A6570] mb-4">
-              Your cognitive accuracy across Easy, Medium, and Hard tiers.
-            </p>
+            <p className="text-xs text-[#65676B] mb-4">Accuracy across Easy, Medium, and Hard.</p>
             <div className="space-y-4 tabular-nums">
               {(profile.bloomsStats ?? []).map((tier) => (
                 <div key={tier.tier} className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-[#1C1E21]">
-                      {tier.tier}{' '}
-                      <span className="font-normal text-[#5A6570]">· {tier.bloomsLabel}</span>
-                    </span>
+                    <span className="font-semibold text-[#1C1E21]">{tier.tier}</span>
                     <span className="font-mono-tabular font-semibold text-[#167C73]">
                       {tier.attempted > 0 ? `${tier.accuracy}%` : '—'}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-[#EEF2F3] overflow-hidden">
+                  <div className="h-2 rounded-full bg-[#E4E6EB] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-[#167C73]"
                       style={{
@@ -285,18 +208,17 @@ export function ProgressView({
                       }}
                     />
                   </div>
-                  <p className="text-[11px] text-[#5A6570]">
-                    {tier.correct}/{tier.attempted} correct ({tier.total} seen)
+                  <p className="text-[11px] text-[#65676B]">
+                    {tier.correct}/{tier.attempted} correct
                   </p>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Exam Stream Mastery */}
-          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#DCE5E4] p-6">
+          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#CED0D4] p-6">
             <h2 className="font-display font-bold text-base text-[#1C1E21] mb-4">
-              Exam Stream Mastery
+              Category Mastery
             </h2>
             <div className="space-y-4">
               {profile.streamMastery.map((stream) => (
@@ -319,40 +241,36 @@ export function ProgressView({
                       ) : (
                         <AlertCircle className="w-3.5 h-3.5" />
                       )}
-                      <span>
-                        {stream.status} ({stream.accuracy}%)
-                      </span>
+                      <span>{stream.accuracy}%</span>
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-[#EEF2F3] overflow-hidden">
+                  <div className="h-2 rounded-full bg-[#E4E6EB] overflow-hidden">
                     <div
                       className="h-full rounded-full bg-[#167C73]"
                       style={{ width: `${Math.min(100, Math.max(4, stream.accuracy))}%` }}
                     />
                   </div>
-                  <p className="text-[11px] text-[#5A6570] tabular-nums">
-                    {stream.attemptsCount} attempt(s) · {stream.correctAnswers} correct
+                  <p className="text-[11px] text-[#65676B] tabular-nums">
+                    {stream.attemptsCount} attempt{stream.attemptsCount === 1 ? '' : 's'} ·{' '}
+                    {stream.correctAnswers} correct
                   </p>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Weakest Subjects + Recent Accuracy Trend */}
-          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#DCE5E4] p-6 flex flex-col justify-between gap-5">
+          <div className="lg:col-span-4 bg-white rounded-2xl border border-[#CED0D4] p-6 flex flex-col justify-between gap-5">
             <div>
               <h2 className="font-display font-bold text-base text-[#1C1E21] mb-1">
-                Weakest Subjects First
+                Subjects to Revise
               </h2>
-              <p className="text-xs text-[#5A6570] mb-3">
-                Prioritize revision on the subjects below.
-              </p>
+              <p className="text-xs text-[#65676B] mb-3">Ordered by lowest accuracy first.</p>
               <div className="space-y-2.5 tabular-nums">
                 {profile.subjectStats.slice(0, 5).map((sub) => (
                   <div key={sub.subject} className="flex items-center justify-between gap-3 text-xs">
                     <span className="font-medium text-[#1C1E21] truncate">{sub.subject}</span>
                     <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[#5A6570]">
+                      <span className="text-[#65676B]">
                         {sub.correct}/{sub.attempted}
                       </span>
                       <span
@@ -372,9 +290,9 @@ export function ProgressView({
               </div>
             </div>
 
-            <div className="pt-4 border-t border-[#EEF2F3]">
+            <div className="pt-4 border-t border-[#E4E6EB]">
               <p className="text-xs font-semibold text-[#1C1E21] mb-2">
-                Recent Accuracy Trend ({recentTrend.length} test(s))
+                Recent Accuracy ({recentTrend.length} test{recentTrend.length === 1 ? '' : 's'})
               </p>
               <div className="flex items-end gap-2 h-20">
                 {recentTrend.map((att, idx) => (
@@ -382,15 +300,15 @@ export function ProgressView({
                     key={att.id}
                     className="flex-1 flex flex-col items-center gap-1 h-full justify-end"
                   >
-                    <span className="text-[10px] font-mono-tabular text-[#5A6570]">
+                    <span className="text-[10px] font-mono-tabular text-[#65676B]">
                       {Math.round(att.accuracy)}%
                     </span>
                     <div
                       className="w-full max-w-[22px] rounded-t-md bg-[#167C73]"
                       style={{ height: `${Math.max(12, Math.round(att.accuracy))}%` }}
-                      title={`${att.examName}: ${att.accuracy}% accuracy`}
+                      title={`${att.examName}: ${att.accuracy}%`}
                     />
-                    <span className="text-[10px] font-mono-tabular text-[#7C8994]">T{idx + 1}</span>
+                    <span className="text-[10px] font-mono-tabular text-[#65676B]">T{idx + 1}</span>
                   </div>
                 ))}
               </div>
@@ -399,35 +317,33 @@ export function ProgressView({
         </section>
       )}
 
-      {/* Attempt History Table */}
-      <section aria-labelledby="attempts-heading" className="mb-12">
+      <section aria-labelledby="attempts-heading" className="mb-10">
         <h2 id="attempts-heading" className="font-display font-bold text-xl text-[#1C1E21] mb-4">
-          Completed Mock Tests
+          Completed Tests
         </h2>
 
         {attempts.length === 0 ? (
-          <div className="bg-[#F8FAFB] rounded-2xl border border-dashed border-[#CBD6D8] p-10 text-center">
+          <div className="bg-[#F7F8FA] rounded-2xl border border-dashed border-[#CED0D4] p-10 text-center">
             <p className="font-display font-semibold text-base text-[#1C1E21] mb-1">
-              No completed attempts yet
+              No completed tests yet
             </p>
-            <p className="text-sm text-[#5A6570] mb-5">
-              Submit any mock test or practice paper to track accuracy, Bloom&apos;s cognitive
-              mastery, weak subjects, and ClassTurn ERP mentor sync history.
+            <p className="text-sm text-[#65676B] mb-5">
+              Complete a practice session or mock test to see your scores and review solutions here.
             </p>
             <button
               type="button"
               onClick={onGoToCatalog}
-              className="px-4 py-2.5 rounded-xl bg-[#167C73] hover:bg-[#0F625A] text-white text-xs font-semibold"
+              className="px-4 py-2.5 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] text-white text-xs font-semibold"
             >
-              Browse Indian Exam Catalog
+              Browse Question Bank
             </button>
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-[#DCE5E4] overflow-x-auto">
+          <div className="bg-white rounded-2xl border border-[#CED0D4] overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-[#F8FAFB] border-b border-[#E2E8EA] text-xs font-semibold text-[#5A6570]">
-                  <th className="py-3.5 px-5">Exam Paper</th>
+                <tr className="bg-[#F7F8FA] border-b border-[#E4E6EB] text-xs font-semibold text-[#65676B]">
+                  <th className="py-3.5 px-5">Test</th>
                   <th className="py-3.5 px-4">Mode</th>
                   <th className="py-3.5 px-4">Score</th>
                   <th className="py-3.5 px-4">Accuracy</th>
@@ -435,23 +351,23 @@ export function ProgressView({
                   <th className="py-3.5 px-5 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#EEF2F3] tabular-nums">
+              <tbody className="divide-y divide-[#E4E6EB] tabular-nums">
                 {attempts.map((att) => (
-                  <tr key={att.id} className="hover:bg-[#F8FAFB]/60">
+                  <tr key={att.id} className="hover:bg-[#F7F8FA]/60">
                     <td className="py-4 px-5">
                       <p className="font-semibold text-[#1C1E21]">{att.examName}</p>
-                      <p className="text-xs text-[#5A6570]">
-                        {att.categoryName} · {new Date(att.completedAt).toLocaleDateString('en-IN')}
+                      <p className="text-xs text-[#65676B]">
+                        {new Date(att.completedAt).toLocaleDateString('en-IN')}
                       </p>
                     </td>
-                    <td className="py-4 px-4 text-xs text-[#5A6570]">
-                      {att.mode === 'exam' ? 'CBT Exam' : 'Practice'}
+                    <td className="py-4 px-4 text-xs text-[#65676B]">
+                      {att.mode === 'exam' ? 'Mock Test' : 'Practice'}
                     </td>
                     <td className="py-4 px-4 font-mono-tabular font-semibold text-[#167C73]">
                       {att.score} / {att.maxScore}
                     </td>
                     <td className="py-4 px-4 font-medium text-[#1C1E21]">{att.accuracy}%</td>
-                    <td className="py-4 px-4 font-mono-tabular text-xs text-[#5A6570]">
+                    <td className="py-4 px-4 font-mono-tabular text-xs text-[#65676B]">
                       {formatTimer(att.durationSeconds)}
                     </td>
                     <td className="py-4 px-5 text-right">
@@ -471,16 +387,14 @@ export function ProgressView({
         )}
       </section>
 
-      {/* Bookmarked Questions for Quick Revision */}
       <section aria-labelledby="bookmarks-heading">
         <h2 id="bookmarks-heading" className="font-display font-bold text-xl text-[#1C1E21] mb-4">
-          Bookmarked Questions for Revision
+          Bookmarked Questions
         </h2>
 
         {bookmarkedQuestions.length === 0 ? (
-          <div className="bg-[#F8FAFB] rounded-2xl border border-dashed border-[#CBD6D8] p-8 text-center text-sm text-[#5A6570]">
-            Bookmark tricky questions during any test or scorecard review to build your personal
-            revision notebook here.
+          <div className="bg-[#F7F8FA] rounded-2xl border border-dashed border-[#CED0D4] p-8 text-center text-sm text-[#65676B]">
+            Bookmark tricky questions during a test or review to keep them here for quick revision.
           </div>
         ) : (
           <div className="space-y-4">
@@ -488,16 +402,18 @@ export function ProgressView({
               const revealed = Boolean(revealedIds[q.id]);
               const blooms = classifyQuestionBlooms(q);
               const pyq = getQuestionPyqInfo(q);
+              const pyqLabel = formatPyqLabel(pyq);
 
               return (
                 <article
                   key={q.id}
-                  className="bg-white rounded-2xl border border-[#DCE5E4] p-5 sm:p-6"
+                  className="bg-white rounded-2xl border border-[#CED0D4] p-5 sm:p-6"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5A6570] mb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#65676B] mb-2">
                     <span>
                       <strong className="text-[#167C73]">{q.subject}</strong> · {q.topic} ·{' '}
-                      {blooms.shortLabel} · {formatPyqLabel(pyq)}
+                      {blooms.difficultyTier}
+                      {pyqLabel ? ` · ${pyqLabel}` : ''}
                     </span>
                     <button
                       type="button"
@@ -524,29 +440,29 @@ export function ProgressView({
                     onClick={() =>
                       setRevealedIds((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
                     }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE5E4] hover:border-[#167C73] text-xs font-semibold text-[#1C1E21]"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#CED0D4] hover:border-[#167C73] text-xs font-semibold text-[#1C1E21]"
                   >
                     {revealed ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                     <span>{revealed ? 'Hide Answer' : 'Reveal Answer & Explanation'}</span>
                   </button>
 
                   {revealed && (
-                    <div className="mt-3 p-4 rounded-xl bg-[#EEF7F6] border border-[#C5E2DF] text-sm text-[#1C1E21]">
-                      <p className="font-semibold text-[#0F625A] mb-1">
+                    <div className="mt-3 p-4 rounded-xl bg-[#F7F8FA] border border-[#CED0D4] text-sm text-[#1C1E21]">
+                      <p className="font-semibold text-[#167C73] mb-1">
                         {getQuestionFormat(q) === 'nat' && q.numericalAnswer
-                          ? `Correct Numerical Key: ${q.numericalAnswer.value}${
+                          ? `Correct Answer: ${q.numericalAnswer.value}${
                               q.numericalAnswer.unit ? ` ${q.numericalAnswer.unit}` : ''
-                            } (±${q.numericalAnswer.tolerance ?? 0.01})`
+                            }`
                           : getQuestionFormat(q) === 'msq' && q.correctIndices
-                          ? `Correct Multi-Select Options: ${q.correctIndices
+                          ? `Correct Options: ${q.correctIndices
                               .map((i) => `(${OPTION_LETTERS[i]}) ${q.options[i]}`)
                               .join(' · ')}`
                           : `Correct Answer: (${OPTION_LETTERS[q.correctIndex]}) ${
                               q.options[q.correctIndex]
                             }`}
                       </p>
-                      <p className="text-xs text-[#5A6570] mb-1.5">
-                        Format: {formatQuestionFormatLabel(getQuestionFormat(q))}
+                      <p className="text-xs text-[#65676B] mb-1.5">
+                        {formatQuestionFormatLabel(getQuestionFormat(q))}
                       </p>
                       <p className="text-sm text-[#1C1E21] leading-relaxed">{q.explanation}</p>
                       {q.explanationMedia && (
