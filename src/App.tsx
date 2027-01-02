@@ -5,9 +5,13 @@ import { ExamCatalogView } from './components/ExamCatalogView';
 import { TestRunnerView, type ActiveTestConfig } from './components/TestRunnerView';
 import { ResultsView } from './components/ResultsView';
 import { ProgressView } from './components/ProgressView';
+import { FacultyMonitorView } from './components/FacultyMonitorView';
+import { CampusLoginModal } from './components/CampusLoginModal';
 import { CustomQBankBuilderModal } from './components/CustomQBankBuilderModal';
 import { EXAM_CATEGORIES } from './data/examsAndQuestions';
 import type {
+  AssignedMcqTest,
+  CampusUserAccount,
   ExamCategory,
   ExamCategoryId,
   ExamTrack,
@@ -18,6 +22,12 @@ import type {
   TestAttemptResult,
   TestMode,
 } from './types/portal';
+import {
+  isFacultyRole,
+  loadActiveCampusUser,
+  saveActiveCampusUser,
+  signOutCampusUser,
+} from './utils/campusAuth';
 import { evaluateTestAttempt } from './utils/examEngine';
 import { enrichMcqQuestion } from './utils/bloomsTaxonomy';
 import {
@@ -28,13 +38,19 @@ import {
   type ClassturnBankIndex,
 } from './utils/classturnBankLoader';
 import {
-  clearAttempts,
+  clearAttemptsForUser,
+  deleteAssignedTest,
+  loadAssignedTests,
   loadAttempts,
   loadBookmarks,
   loadCustomQuestions,
+  loadIssueReports,
+  saveAssignedTest,
   saveAttempt,
   saveBookmarks,
   saveIssueReport,
+  subscribeMcqSync,
+  toggleIssueReportStatus,
 } from './utils/storage';
 
 export default function App() {
@@ -44,9 +60,23 @@ export default function App() {
     return 'home';
   });
 
+  const [activeUser, setActiveUser] = useState<CampusUserAccount | null>(() =>
+    loadActiveCampusUser()
+  );
+  const [loginModalOpen, setLoginModalOpen] = useState(false);
+
   const [selectedCategoryId, setSelectedCategoryId] = useState<ExamCategoryId | null>(null);
-  const [attempts, setAttempts] = useState<TestAttemptResult[]>(() => loadAttempts());
-  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => loadBookmarks());
+  const [allAttempts, setAllAttempts] = useState<TestAttemptResult[]>(() => loadAttempts());
+  const [assignedTests, setAssignedTests] = useState<AssignedMcqTest[]>(() =>
+    loadAssignedTests()
+  );
+  const [issueReports, setIssueReports] = useState<QuestionIssueReport[]>(() =>
+    loadIssueReports()
+  );
+  const bookmarkUserKey = activeUser?.code.toLowerCase();
+  const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() =>
+    loadBookmarks(loadActiveCampusUser()?.code.toLowerCase())
+  );
   const [customQuestions] = useState<McqQuestion[]>(() => loadCustomQuestions());
   const [qbankBuilderOpen, setQbankBuilderOpen] = useState(false);
   const [isLoadingBank, setIsLoadingBank] = useState(true);
@@ -74,6 +104,20 @@ export default function App() {
       // ignore storage quota errors
     }
   }, [darkMode]);
+
+  // Live cross-tab sync so open Faculty Monitor updates instantly when Students submit tests
+  useEffect(() => {
+    return subscribeMcqSync((kind) => {
+      if (kind === 'attempts') setAllAttempts(loadAttempts());
+      else if (kind === 'assignments') setAssignedTests(loadAssignedTests());
+      else if (kind === 'issues') setIssueReports(loadIssueReports());
+    });
+  }, []);
+
+  // Reload bookmarks when signed-in user changes
+  useEffect(() => {
+    setBookmarkedIds(loadBookmarks(bookmarkUserKey));
+  }, [bookmarkUserKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,6 +148,15 @@ export default function App() {
     return combined;
   }, [preparedQuestions, customQuestions]);
 
+  const userAttempts = useMemo(() => {
+    if (!activeUser) return allAttempts.filter((a) => !a.studentId);
+    return allAttempts.filter(
+      (a) =>
+        a.studentId === activeUser.id ||
+        (a.rollNumber && a.rollNumber.toLowerCase() === activeUser.code.toLowerCase())
+    );
+  }, [allAttempts, activeUser]);
+
   const allTracks = useMemo(() => {
     if (customQuestions.length === 0) return preparedTracks;
     const customTrack: ExamTrack = {
@@ -124,15 +177,34 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [activeTab, selectedCategoryId]);
 
-  const handleToggleBookmark = useCallback((questionId: string) => {
-    setBookmarkedIds((prev) => {
-      const next = prev.includes(questionId)
-        ? prev.filter((id) => id !== questionId)
-        : [...prev, questionId];
-      saveBookmarks(next);
-      return next;
-    });
+  const handleSignedIn = useCallback((account: CampusUserAccount) => {
+    saveActiveCampusUser(account);
+    setActiveUser(account);
+    if (isFacultyRole(account.role)) {
+      setActiveTab('faculty');
+    } else {
+      setActiveTab('home');
+    }
   }, []);
+
+  const handleSignOut = useCallback(() => {
+    signOutCampusUser();
+    setActiveUser(null);
+    if (activeTab === 'faculty') setActiveTab('home');
+  }, [activeTab]);
+
+  const handleToggleBookmark = useCallback(
+    (questionId: string) => {
+      setBookmarkedIds((prev) => {
+        const next = prev.includes(questionId)
+          ? prev.filter((id) => id !== questionId)
+          : [...prev, questionId];
+        saveBookmarks(next, bookmarkUserKey);
+        return next;
+      });
+    },
+    [bookmarkUserKey]
+  );
 
   const handleReportQuestionIssue = useCallback(
     (draft: Omit<QuestionIssueReport, 'id' | 'reportedAt' | 'status'>) => {
@@ -142,9 +214,44 @@ export default function App() {
         reportedAt: new Date().toISOString(),
         status: 'Open',
       };
-      saveIssueReport(report);
+      setIssueReports(saveIssueReport(report));
     },
     []
+  );
+
+  const handleToggleIssueStatus = useCallback((reportId: string) => {
+    setIssueReports(toggleIssueReportStatus(reportId));
+  }, []);
+
+  const handleCreateAssignment = useCallback((asgn: AssignedMcqTest) => {
+    setAssignedTests(saveAssignedTest(asgn));
+  }, []);
+
+  const handleDeleteAssignment = useCallback((assignmentId: string) => {
+    setAssignedTests(deleteAssignedTest(assignmentId));
+  }, []);
+
+  const handleStartAssignedTest = useCallback(
+    (asgn: AssignedMcqTest) => {
+      const pool = allQuestions.filter((q) => questionMatchesTrack(q, asgn.trackId));
+      if (pool.length === 0) return;
+      const qs = pool.slice(0, Math.min(asgn.questionCount, pool.length));
+      setActiveResult(null);
+      setActiveTest({
+        examId: asgn.trackId,
+        examName: asgn.title,
+        categoryId: qs[0].categoryId,
+        categoryName: asgn.bookTitle,
+        branch: asgn.targetDepartment === 'ALL' ? 'Assigned Test' : asgn.targetDepartment,
+        mode: asgn.mode,
+        durationMinutes: asgn.durationMinutes,
+        markingScheme: { correctMarks: 4, wrongPenalty: 1, label: '+4 / -1' },
+        questions: qs,
+        assignmentId: asgn.id,
+      });
+      setActiveTab('test');
+    },
+    [allQuestions]
   );
 
   const handleStartPreparedBook = useCallback(
@@ -276,13 +383,11 @@ export default function App() {
     }
     if (allQuestions.length === 0) return;
 
-    // Sample up to 15 real questions evenly across available chapters/subjects
     const byChapter = new Map<string, McqQuestion[]>();
     for (const q of allQuestions) {
-      const bucketKey = `${q.examId}`;
-      const list = byChapter.get(bucketKey) ?? [];
+      const list = byChapter.get(q.examId) ?? [];
       list.push(q);
-      byChapter.set(bucketKey, list);
+      byChapter.set(q.examId, list);
     }
 
     const picked: McqQuestion[] = [];
@@ -354,7 +459,7 @@ export default function App() {
       tabSwitchCount = 0
     ) => {
       if (!activeTest) return;
-      const result = evaluateTestAttempt({
+      const baseResult = evaluateTestAttempt({
         attemptId: `att-${Date.now()}`,
         examId: activeTest.examId,
         examName: activeTest.examName,
@@ -369,13 +474,22 @@ export default function App() {
         tabSwitchCount,
       });
 
+      const result: TestAttemptResult = {
+        ...baseResult,
+        studentId: activeUser?.id,
+        studentName: activeUser?.fullName,
+        rollNumber: activeUser?.code,
+        department: activeUser?.department,
+        assignmentId: activeTest.assignmentId,
+      };
+
       const updated = saveAttempt(result);
-      setAttempts(updated);
+      setAllAttempts(updated);
       setActiveResult(result);
       setActiveTest(null);
       setActiveTab('results');
     },
-    [activeTest]
+    [activeTest, activeUser]
   );
 
   const handleRetryFromResult = useCallback(() => {
@@ -394,24 +508,27 @@ export default function App() {
       durationMinutes: Math.max(10, Math.ceil(qs.length * 1.1)),
       markingScheme: activeResult.markingScheme,
       questions: qs,
+      assignmentId: activeResult.assignmentId,
     });
     setActiveTab('test');
   }, [activeResult, allQuestions]);
 
   const handleClearHistory = useCallback(() => {
-    clearAttempts();
-    setAttempts([]);
-  }, []);
+    setAllAttempts(clearAttemptsForUser(activeUser?.id));
+  }, [activeUser]);
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#1C1E21]">
       <Header
         activeTab={activeTab}
+        activeUser={activeUser}
         onNavigate={(tab) => {
           if (tab !== 'catalog') setSelectedCategoryId(null);
           setActiveTab(tab);
         }}
         onQuickMock={handleStartQuickMixedTest}
+        onOpenLogin={() => setLoginModalOpen(true)}
+        onSignOut={handleSignOut}
         isTestActive={Boolean(activeTest)}
         hasQuestions={allQuestions.length > 0}
         darkMode={darkMode}
@@ -422,11 +539,15 @@ export default function App() {
         {activeTab === 'home' && (
           <HomeView
             totalQuestions={allQuestions.length}
-            completedAttemptsCount={attempts.length}
+            completedAttemptsCount={userAttempts.length}
             isLoadingBank={isLoadingBank}
+            activeUser={activeUser}
+            studentAttempts={userAttempts}
+            assignedTests={assignedTests}
             preparedBankIndex={preparedBankIndex}
             onStartPreparedBook={handleStartPreparedBook}
             onStartPreparedChapter={handleStartPreparedChapter}
+            onStartAssignedTest={handleStartAssignedTest}
             onNavigate={(tab) => setActiveTab(tab)}
             onOpenQBankBuilder={() => setQbankBuilderOpen(true)}
             onStartQuickMixedTest={handleStartQuickMixedTest}
@@ -452,6 +573,9 @@ export default function App() {
           <TestRunnerView
             key={activeTest.examId + activeTest.mode + activeTest.questions.length}
             config={activeTest}
+            reporterLabel={
+              activeUser ? `${activeUser.fullName} (${activeUser.code})` : 'Student'
+            }
             bookmarkedIds={bookmarkedIds}
             onToggleBookmark={handleToggleBookmark}
             onReportQuestionIssue={handleReportQuestionIssue}
@@ -470,15 +594,19 @@ export default function App() {
             bookmarkedIds={bookmarkedIds}
             onToggleBookmark={handleToggleBookmark}
             onRetryTest={handleRetryFromResult}
-            onBackToCatalog={() => setActiveTab('catalog')}
+            onBackToCatalog={() =>
+              setActiveTab(isFacultyRole(activeUser?.role) ? 'faculty' : 'catalog')
+            }
           />
         )}
 
         {activeTab === 'progress' && (
           <ProgressView
-            attempts={attempts}
+            attempts={userAttempts}
             allQuestions={allQuestions}
             bookmarkedIds={bookmarkedIds}
+            activeUser={activeUser}
+            onOpenLogin={() => setLoginModalOpen(true)}
             onPracticeMistakes={handlePracticeMistakes}
             onViewAttempt={(attempt) => {
               setActiveResult(attempt);
@@ -490,14 +618,38 @@ export default function App() {
             onOpenQBankBuilder={() => setQbankBuilderOpen(true)}
           />
         )}
+
+        {activeTab === 'faculty' && isFacultyRole(activeUser?.role) && activeUser && (
+          <FacultyMonitorView
+            facultyUser={activeUser}
+            books={preparedBankIndex?.books ?? []}
+            allAttempts={allAttempts}
+            assignedTests={assignedTests}
+            issueReports={issueReports}
+            onCreateAssignment={handleCreateAssignment}
+            onDeleteAssignment={handleDeleteAssignment}
+            onToggleIssueStatus={handleToggleIssueStatus}
+            onInspectAttempt={(attempt) => {
+              setActiveResult(attempt);
+              setActiveTab('results');
+            }}
+          />
+        )}
       </div>
+
+      <CampusLoginModal
+        open={loginModalOpen}
+        onClose={() => setLoginModalOpen(false)}
+        onSignedIn={handleSignedIn}
+        activeUser={activeUser}
+      />
 
       <CustomQBankBuilderModal
         open={qbankBuilderOpen}
         onClose={() => setQbankBuilderOpen(false)}
         categories={EXAM_CATEGORIES}
         allQuestions={allQuestions}
-        attempts={attempts}
+        attempts={userAttempts}
         bookmarkedIds={bookmarkedIds}
         onLaunchCustomTest={(title, branchLabel, qs, mode) => {
           setQbankBuilderOpen(false);
@@ -507,7 +659,9 @@ export default function App() {
 
       <footer className="border-t border-[#E4E6EB] bg-white mt-12">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#65676B]">
-          <p className="font-medium text-[#1C1E21]">ClassTurn MCQ Practice Portal</p>
+          <p className="font-medium text-[#1C1E21]">
+            © ClassTurn · MCQ Practice &amp; Assessment Portal
+          </p>
           <nav aria-label="Footer navigation" className="flex flex-wrap items-center gap-5">
             <button
               type="button"
@@ -529,6 +683,17 @@ export default function App() {
               className="font-semibold text-[#167C73] hover:underline"
             >
               My Progress
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                isFacultyRole(activeUser?.role)
+                  ? setActiveTab('faculty')
+                  : setLoginModalOpen(true)
+              }
+              className="font-semibold text-[#167C73] hover:underline"
+            >
+              Faculty Monitor
             </button>
             <a href="/" className="font-semibold text-[#167C73] hover:underline">
               ClassTurn Home

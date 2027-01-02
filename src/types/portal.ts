@@ -1,4 +1,40 @@
-export type PortalTab = 'home' | 'catalog' | 'progress' | 'test' | 'results';
+export type PortalTab = 'home' | 'catalog' | 'progress' | 'faculty' | 'test' | 'results';
+
+export type CampusRole =
+  | 'Student'
+  | 'Faculty'
+  | 'HOD'
+  | 'Exam Cell'
+  | 'Principal'
+  | 'Super Admin';
+
+export interface CampusUserAccount {
+  id: string;
+  fullName: string;
+  email: string;
+  role: CampusRole;
+  code: string; // Roll No for students, Employee Code for staff
+  department: string;
+  semester?: number;
+}
+
+export interface AssignedMcqTest {
+  id: string;
+  title: string;
+  trackId: string;
+  bookSubjectId: string;
+  bookTitle: string;
+  chapterCode?: string; // undefined = full book
+  mode: TestMode;
+  questionCount: number;
+  durationMinutes: number;
+  targetDepartment: 'ALL' | 'CSE' | 'ECE' | 'MECH';
+  assignedByName: string;
+  assignedByEmail: string;
+  assignedAt: string;
+  dueDate?: string;
+  note?: string;
+}
 
 export type ExamCategoryId =
   | 'engineering'
@@ -341,6 +377,10 @@ export interface TestAttemptResult {
   questionIds: string[];
   responses: Record<string, QuestionResponse>;
   studentId?: string;
+  studentName?: string;
+  rollNumber?: string;
+  department?: string;
+  assignmentId?: string;
   batchCode?: string;
 }
 

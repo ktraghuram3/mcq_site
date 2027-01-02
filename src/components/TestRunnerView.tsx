@@ -44,6 +44,7 @@ import {
 } from '../utils/bloomsTaxonomy';
 import { McqVisualMedia } from './McqVisualMedia';
 import { ScientificCalculatorDrawer } from './ScientificCalculatorDrawer';
+import { FormattedQuestionText } from './FormattedQuestionText';
 
 export interface ActiveTestConfig {
   examId: string;
@@ -55,10 +56,12 @@ export interface ActiveTestConfig {
   durationMinutes: number;
   markingScheme: MarkingScheme;
   questions: McqQuestion[];
+  assignmentId?: string;
 }
 
 interface TestRunnerViewProps {
   config: ActiveTestConfig;
+  reporterLabel?: string;
   bookmarkedIds: string[];
   onToggleBookmark: (questionId: string) => void;
   onReportQuestionIssue: (report: Omit<QuestionIssueReport, 'id' | 'reportedAt' | 'status'>) => void;
@@ -82,6 +85,7 @@ const REPORT_REASONS: QuestionIssueReport['reason'][] = [
 
 export function TestRunnerView({
   config,
+  reporterLabel,
   bookmarkedIds,
   onToggleBookmark,
   onReportQuestionIssue,
@@ -334,7 +338,7 @@ export function TestRunnerView({
       subject: currentQuestion.subject,
       reason: reportReason,
       details: reportDetails.trim() || 'Flagged by student during practice session.',
-      reportedBy: 'Student',
+      reportedBy: reporterLabel || 'Student',
     });
     setReportOpen(false);
     setReportDetails('');
@@ -731,19 +735,25 @@ export function TestRunnerView({
                 )}
 
                 {/* Main Question Stem (+ Optional Hindi Translation) */}
-                <h2 className="font-display font-semibold text-lg sm:text-[19px] text-[#1C1E21] leading-relaxed mb-3">
-                  {currentQuestion.question}
-                </h2>
+                <div className="mb-4">
+                  <FormattedQuestionText
+                    text={currentQuestion.question}
+                    className="font-display font-medium text-[17px] sm:text-[18px] text-[#1C1E21] leading-relaxed"
+                    listClassName="text-sm sm:text-[15px] text-[#1C1E21] leading-relaxed"
+                  />
+                </div>
 
                 {langMode === 'bilingual' && (
-                  <div className="mb-5 p-3.5 rounded-xl bg-[#EEF7F6]/65 border border-[#C5E2DF]">
+                  <div className="mb-5 p-3.5 rounded-xl bg-[#F7F8FA] border border-[#CED0D4]">
                     {currentQuestion.bilingualHi ? (
-                      <p className="text-sm sm:text-[15px] text-[#0F625A] leading-relaxed">
-                        <span className="font-bold mr-1.5">हिन्दी:</span>
-                        {currentQuestion.bilingualHi.question}
-                      </p>
+                      <FormattedQuestionText
+                        text={currentQuestion.bilingualHi.question}
+                        leadPrefix="हिन्दी:"
+                        className="text-sm sm:text-[15px] text-[#1C1E21] leading-relaxed"
+                        listClassName="text-sm text-[#1C1E21] leading-relaxed"
+                      />
                     ) : (
-                      <p className="text-xs text-[#5A6570]">
+                      <p className="text-xs text-[#65676B]">
                         हिन्दी अनुवाद इस प्रश्न के लिए उपलब्ध नहीं है।
                       </p>
                     )}

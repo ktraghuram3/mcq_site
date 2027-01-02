@@ -12,11 +12,16 @@ import {
 } from './examEngine';
 import { evaluateScientificExpression } from './scientificCalc';
 import {
+  brandSvgCopyright,
   buildTracksForBankBook,
   normalizePublicBankQuestion,
   questionMatchesTrack,
   stripBoilerplateCaption,
 } from './classturnBankLoader';
+import {
+  authenticateCampusLogin,
+  isFacultyRole,
+} from './campusAuth';
 import { formatPyqLabel, getQuestionPyqInfo } from './bloomsTaxonomy';
 import type { BloomsLevel, McqQuestion } from '../types/portal';
 
@@ -370,6 +375,119 @@ test('normalizePublicBankQuestion fixes matchPairs array, Hindi options object, 
   assert.equal(normalized.pyq?.askedPreviously, false);
   assert.equal(questionMatchesTrack(normalized, 'ct-bank-SUB_SCH_C12_BIOLOGY-full'), true);
   assert.equal(questionMatchesTrack(normalized, 'ct-bank-SUB_SCH_C12_BIOLOGY-CH01'), true);
+});
+
+test('campusAuth matches ERP dummy logins for students, faculty, and leadership', () => {
+  const s1 = authenticateCampusLogin('24CSE001', 'demo123');
+  assert.equal(s1.account?.fullName, 'Ananya Reddy');
+  assert.equal(s1.account?.role, 'Student');
+  assert.equal(isFacultyRole(s1.account?.role), false);
+
+  const s2 = authenticateCampusLogin('24cse001@svpei.edu', '24CSE001');
+  assert.equal(s2.account?.code, '24CSE001');
+
+  const f1 = authenticateCampusLogin('faculty1@svpei.edu', 'demo123');
+  assert.equal(f1.account?.fullName, 'Prof. Swathi Krishnan');
+  assert.equal(isFacultyRole(f1.account?.role), true);
+
+  const f2 = authenticateCampusLogin('FAC-CSE-02', 'FAC-CSE-02');
+  assert.equal(f2.account?.role, 'Faculty');
+
+  const bad = authenticateCampusLogin('24CSE001', 'wrongpass');
+  assert.equal(bad.account, null);
+  assert.ok(bad.error);
+});
+
+test('classturnBankLoader formats multi-statement breaks, strips duplicate A-R/List, sorts match right column, and brands SVGs © ClassTurn', () => {
+  const book = {
+    subjectId: 'SUB_SCH_C12_BIOLOGY',
+    title: 'NCERT Class 12 Biology',
+    categoryId: 'medical' as const,
+    branch: 'Botany & Zoology',
+    subject: 'Biology',
+  };
+  const svgOut = brandSvgCopyright(
+    '<svg><text>Original ClassTurn Vector Diagram — Copyright-Free</text></svg>'
+  );
+  assert.equal(svgOut.includes('Copyright-Free'), false);
+  assert.equal(svgOut.includes('© ClassTurn'), true);
+
+  const multiStmt = normalizePublicBankQuestion(
+    {
+      id: 'ms1',
+      categoryId: 'medical',
+      examId: 'x',
+      examName: 'Bio',
+      branch: 'Bio',
+      subject: 'Biology',
+      topic: 'T',
+      difficulty: 'Standard',
+      question: 'Consider the following:<br/>(i) First statement.<br/>(ii) Second statement.',
+      options: ['A', 'B', 'C', 'D'],
+      correctIndex: 0,
+      explanation: 'E',
+      chapterNo: 1,
+      sourceAttribution: 'Bio',
+      license: '© ClassTurn',
+    },
+    book,
+    {}
+  );
+  assert.equal(multiStmt.question, 'Consider the following:\n(i) First statement.\n(ii) Second statement.');
+
+  const matchQ = normalizePublicBankQuestion(
+    {
+      id: 'm1',
+      categoryId: 'medical',
+      examId: 'x',
+      examName: 'Bio',
+      branch: 'Bio',
+      subject: 'Biology',
+      topic: 'T',
+      difficulty: 'Standard',
+      format: 'match',
+      question: 'Match List I with List II:List I(a) One(b) TwoList II(ii) B(i) A',
+      matchPairs: [
+        { list1: '(a) One', list2: '(ii) B' },
+        { list1: '(b) Two', list2: '(i) A' },
+      ],
+      options: ['a-ii', 'a-i', 'b-i', 'b-ii'],
+      correctIndex: 0,
+      explanation: 'E',
+      chapterNo: 1,
+      sourceAttribution: 'Bio',
+      license: '© ClassTurn',
+    },
+    book,
+    {}
+  );
+  assert.equal(matchQ.question, 'Match List I with List II.');
+  assert.deepEqual(matchQ.matchPairs?.rightItems, ['(i) A', '(ii) B']);
+
+  const arQ = normalizePublicBankQuestion(
+    {
+      id: 'ar1',
+      categoryId: 'medical',
+      examId: 'x',
+      examName: 'Bio',
+      branch: 'Bio',
+      subject: 'Biology',
+      topic: 'T',
+      difficulty: 'Standard',
+      format: 'assertion-reason',
+      question: 'Given below are two statements:Assertion (A): X is true.Reason (R): Y explains X.',
+      assertionReason: { assertion: 'X is true.', reason: 'Y explains X.' },
+      options: ['A', 'B', 'C', 'D'],
+      correctIndex: 0,
+      explanation: 'E',
+      chapterNo: 1,
+      sourceAttribution: 'Bio',
+      license: '© ClassTurn',
+    },
+    book,
+    {}
+  );
+  assert.equal(arQ.question, 'Given below are two statements:');
 });
 
 test('getQuestionPyqInfo never fabricates fake PYQ badges', () => {

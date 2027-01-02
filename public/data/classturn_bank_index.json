@@ -1,10 +1,94 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-01T17:53:13+00:00",
-  "totalBooks": 1,
-  "totalQuestions": 214,
-  "totalUniqueSvgs": 36,
+  "updatedAt": "2027-01-02T05:27:27+00:00",
+  "totalBooks": 2,
+  "totalQuestions": 1969,
+  "totalUniqueSvgs": 155,
   "books": [
+    {
+      "subjectId": "SUB_SCH_C10_BIOLOGY",
+      "slug": "ncert-class10-science",
+      "title": "NCERT Class 10 Science",
+      "categoryId": "school-foundation",
+      "secondaryCategoryIds": [],
+      "branch": "Physics, Chemistry & Biology (Class 10)",
+      "subject": "Science",
+      "examTags": [
+        "CBSE Class 10",
+        "NCERT",
+        "NTSE"
+      ],
+      "markingScheme": {
+        "correctMarks": 4,
+        "wrongPenalty": 1,
+        "label": "+4 / -1"
+      },
+      "totalQuestions": 685,
+      "totalChunksCompleted": 81,
+      "totalChunksInBook": 158,
+      "totalUniqueSvgs": 0,
+      "blindVerifiedCount": 685,
+      "chapters": [
+        {
+          "chapterNo": 1,
+          "chapterCode": "CH01",
+          "chapterTitle": "jesc101",
+          "questionCount": 87,
+          "svgCount": 0,
+          "chunkCount": 10
+        },
+        {
+          "chapterNo": 2,
+          "chapterCode": "CH02",
+          "chapterTitle": "jesc102",
+          "questionCount": 122,
+          "svgCount": 0,
+          "chunkCount": 14
+        },
+        {
+          "chapterNo": 3,
+          "chapterCode": "CH03",
+          "chapterTitle": "jesc103",
+          "questionCount": 114,
+          "svgCount": 0,
+          "chunkCount": 13
+        },
+        {
+          "chapterNo": 4,
+          "chapterCode": "CH04",
+          "chapterTitle": "jesc104",
+          "questionCount": 135,
+          "svgCount": 0,
+          "chunkCount": 17
+        },
+        {
+          "chapterNo": 5,
+          "chapterCode": "CH05",
+          "chapterTitle": "jesc105 (Part 1)",
+          "questionCount": 80,
+          "svgCount": 0,
+          "chunkCount": 10
+        },
+        {
+          "chapterNo": 6,
+          "chapterCode": "CH06",
+          "chapterTitle": "jesc105 (Part 2)",
+          "questionCount": 81,
+          "svgCount": 0,
+          "chunkCount": 9
+        },
+        {
+          "chapterNo": 7,
+          "chapterCode": "CH07",
+          "chapterTitle": "jesc106",
+          "questionCount": 66,
+          "svgCount": 0,
+          "chunkCount": 8
+        }
+      ],
+      "dataUrl": "./data/books/SUB_SCH_C10_BIOLOGY.json",
+      "svgsUrl": "./data/svgs/SUB_SCH_C10_BIOLOGY.json"
+    },
     {
       "subjectId": "SUB_SCH_C12_BIOLOGY",
       "slug": "ncert-class12-biology",
@@ -25,11 +109,11 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 214,
-      "totalChunksCompleted": 27,
+      "totalQuestions": 1284,
+      "totalChunksCompleted": 175,
       "totalChunksInBook": 175,
-      "totalUniqueSvgs": 36,
-      "blindVerifiedCount": 214,
+      "totalUniqueSvgs": 155,
+      "blindVerifiedCount": 1284,
       "chapters": [
         {
           "chapterNo": 0,
@@ -51,8 +135,96 @@
           "chapterNo": 2,
           "chapterCode": "CH02",
           "chapterTitle": "CH02: Human Reproduction",
-          "questionCount": 67,
-          "svgCount": 14,
+          "questionCount": 109,
+          "svgCount": 20,
+          "chunkCount": 14
+        },
+        {
+          "chapterNo": 3,
+          "chapterCode": "CH03",
+          "chapterTitle": "CH03: Reproductive Health",
+          "questionCount": 64,
+          "svgCount": 3,
+          "chunkCount": 9
+        },
+        {
+          "chapterNo": 4,
+          "chapterCode": "CH04",
+          "chapterTitle": "CH04: Principles Of Inheritance And Variation",
+          "questionCount": 135,
+          "svgCount": 24,
+          "chunkCount": 18
+        },
+        {
+          "chapterNo": 5,
+          "chapterCode": "CH05",
+          "chapterTitle": "CH05: Molecular Basis Of Inheritance",
+          "questionCount": 159,
+          "svgCount": 24,
+          "chunkCount": 22
+        },
+        {
+          "chapterNo": 6,
+          "chapterCode": "CH06",
+          "chapterTitle": "CH06: Evolution",
+          "questionCount": 93,
+          "svgCount": 10,
+          "chunkCount": 13
+        },
+        {
+          "chapterNo": 7,
+          "chapterCode": "CH07",
+          "chapterTitle": "CH07: Human Health And Disease",
+          "questionCount": 151,
+          "svgCount": 12,
+          "chunkCount": 20
+        },
+        {
+          "chapterNo": 8,
+          "chapterCode": "CH08",
+          "chapterTitle": "CH08: Microbes In Human Welfare",
+          "questionCount": 73,
+          "svgCount": 6,
+          "chunkCount": 11
+        },
+        {
+          "chapterNo": 9,
+          "chapterCode": "CH09",
+          "chapterTitle": "CH09: Biotechnology : Principles And Processes",
+          "questionCount": 71,
+          "svgCount": 11,
+          "chunkCount": 10
+        },
+        {
+          "chapterNo": 10,
+          "chapterCode": "CH10",
+          "chapterTitle": "CH10: Biotechnology And Its Applications",
+          "questionCount": 76,
+          "svgCount": 6,
+          "chunkCount": 11
+        },
+        {
+          "chapterNo": 11,
+          "chapterCode": "CH11",
+          "chapterTitle": "CH11: Organisms And Populations",
+          "questionCount": 90,
+          "svgCount": 9,
+          "chunkCount": 13
+        },
+        {
+          "chapterNo": 12,
+          "chapterCode": "CH12",
+          "chapterTitle": "CH12: Ecosystem",
+          "questionCount": 52,
+          "svgCount": 6,
+          "chunkCount": 7
+        },
+        {
+          "chapterNo": 13,
+          "chapterCode": "CH13",
+          "chapterTitle": "CH13: Biodiversity And Conservation",
+          "questionCount": 64,
+          "svgCount": 2,
           "chunkCount": 8
         }
       ],

@@ -9,8 +9,10 @@ import type {
   McqQuestion,
 } from '../types/portal';
 
-const INLINE_HTML_RE = /<\/?(?:strong|b|i|em|u|span|br)\b[^>]*>/gi;
+const INLINE_HTML_RE = /<\/?(?:strong|b|i|em|u|span)\b[^>]*>/gi;
 const BOILERPLATE_CAPTION_RE = /original\s+classturn\s+vector\s+svg|copyright-free/i;
+const SVG_COPYRIGHT_RE =
+  /Original\s+ClassTurn\s+Vector\s+(?:Diagram|SVG)(?:\s*[—–\-]\s*Copyright-Free|\s*\(Copyright-Free\))?/gi;
 const BLOOMS_NORM: Record<string, BloomsLevel> = {
   remember: 'Remember',
   understand: 'Understand',
@@ -21,16 +23,89 @@ const BLOOMS_NORM: Record<string, BloomsLevel> = {
   create: 'Create',
 };
 
+export function brandSvgCopyright(svg: string): string {
+  if (!svg) return '';
+  return svg
+    .replace(SVG_COPYRIGHT_RE, '© ClassTurn')
+    .replace(/\bCopyright-Free\b/gi, '© ClassTurn');
+}
+
 export function stripInlineHtml(raw: string | undefined): string {
   if (!raw) return '';
   return raw
+    .replace(/<table[\s\S]*?<\/table>/gi, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|li|tr|h[1-6])>/gi, '\n')
+    .replace(/<li\b[^>]*>/gi, '\n• ')
+    .replace(/<\/(?:td|th)>/gi, ' | ')
     .replace(INLINE_HTML_RE, '')
+    .replace(/<[^>]+>/g, '')
     .replace(/&amp;/g, '&')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-    .replace(/&rarr;/g, '→');
+    .replace(/&rarr;/g, '→')
+    .replace(/([:.?!\)])\s*(?=\((?:i|ii|iii|iv|v|vi)\)\s)/gi, '$1\n')
+    .replace(/([:.?!\)])\s*(?=(?:I|II|III|IV|V)\.\s)/g, '$1\n')
+    .replace(
+      /([:.?!\)])\s*(?=(?:List[\s\-]*I|List[\s\-]*II|Column[\s\-]*I|Column[\s\-]*II|सूची[\s\-]*I|सूची[\s\-]*II)\b)/gi,
+      '$1\n'
+    )
+    .replace(
+      /([:.?!\)])\s*(?=(?:Statement\s+(?:I|II|1|2)|Assertion\s*\(A\)|Reason\s*\(R\)|कथन\s*(?:I|II|1|2)|अभिकथन\s*\(A\)|कारण\s*\(R\))\s*:)/gi,
+      '$1\n'
+    )
+    .replace(
+      /([:.?!\)])\s*(?=(?:Choose the correct|Select the correct|Which of the above|सही विकल्प चुन))/gi,
+      '$1\n'
+    )
+    .split('\n')
+    .map((ln) => ln.replace(/[ \t]+/g, ' ').trim())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+const RIGHT_ORDER_MAP: Record<string, number> = {
+  i: 1, ii: 2, iii: 3, iv: 4, v: 5, vi: 6,
+  '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6,
+  p: 1, q: 2, r: 3, s: 4, t: 5, u: 6,
+  a: 1, b: 2, c: 3, d: 4, e: 5, f: 6,
+};
+
+function orderRightItemsNoLeak(items: string[]): string[] {
+  if (items.length < 2) return items;
+  const parsed = items.map((item, idx) => {
+    const m = item.trim().match(/^\(?\s*([ivx]+|\d+|[a-z])\s*[\)\.]\s/i);
+    const rank = m ? RIGHT_ORDER_MAP[m[1].toLowerCase()] : undefined;
+    return { item, idx, rank };
+  });
+  if (parsed.every((p) => p.rank !== undefined)) {
+    return [...parsed].sort((a, b) => (a.rank! - b.rank!) || (a.idx - b.idx)).map((p) => p.item);
+  }
+  return items;
+}
+
+function stripMatchListFromStem(stem: string): string {
+  const m = stem.match(/(?:^|\n)\s*(?:List[\s\-]*I|Column[\s\-]*I)\b/i);
+  if (m && m.index !== undefined && m.index > 15) {
+    const lead = stem.slice(0, m.index).trim().replace(/:$/, '');
+    return lead.endsWith('.') || lead.endsWith('?') || lead.endsWith(':') ? lead : `${lead}.`;
+  }
+  return stem;
+}
+
+function stripAssertionReasonFromStem(stem: string): string {
+  const m = stem.match(/(?:^|\n)\s*Assertion\s*\(A\)\s*:/i);
+  if (m && m.index !== undefined) {
+    const lead = stem.slice(0, m.index).trim();
+    return (
+      lead ||
+      'Given below are two statements: one is labelled as Assertion (A) and the other is labelled as Reason (R). Choose the correct option:'
+    );
+  }
+  return stem;
 }
 
 export function stripBoilerplateCaption(caption: string | undefined): string | undefined {
@@ -58,7 +133,7 @@ export function normalizeMatchPairs(raw: unknown): MatchColumnsBlock | undefined
       leftTitle: 'Column I',
       rightTitle: 'Column II',
       leftItems,
-      rightItems,
+      rightItems: orderRightItemsNoLeak(rightItems),
     };
   }
   if (typeof raw === 'object') {
@@ -207,7 +282,7 @@ function resolveInlineSvg(
   if (!entry || !entry.svg) return undefined;
   return {
     type: 'inline-svg',
-    svg: entry.svg,
+    svg: brandSvgCopyright(entry.svg),
     alt: altFallback || entry.alt || 'Diagram',
     caption: stripBoilerplateCaption(captionFallback ?? entry.caption),
     diagramId: entry.diagramId,
@@ -327,6 +402,19 @@ export function normalizePublicBankQuestion(
     : undefined;
 
   const cleanMatchPairs = normalizeMatchPairs(raw.matchPairs);
+  const cleanAR = raw.assertionReason
+    ? {
+        assertion: stripInlineHtml(raw.assertionReason.assertion),
+        reason: stripInlineHtml(raw.assertionReason.reason),
+      }
+    : undefined;
+  let cleanQuestion = stripInlineHtml(raw.question);
+  if (cleanMatchPairs) {
+    cleanQuestion = stripMatchListFromStem(cleanQuestion);
+  }
+  if (cleanAR?.assertion && cleanAR?.reason) {
+    cleanQuestion = stripAssertionReasonFromStem(cleanQuestion);
+  }
   const cleanChapterTitleVal = raw.chapterTitle
     ? cleanChapterTitle(stripInlineHtml(raw.chapterTitle), chCode)
     : undefined;
@@ -347,15 +435,10 @@ export function normalizePublicBankQuestion(
         ? raw.pyq
         : { askedPreviously: false },
     format: raw.format,
-    question: stripInlineHtml(raw.question),
+    question: cleanQuestion,
     questionMedia,
     passage: raw.passage,
-    assertionReason: raw.assertionReason
-      ? {
-          assertion: stripInlineHtml(raw.assertionReason.assertion),
-          reason: stripInlineHtml(raw.assertionReason.reason),
-        }
-      : undefined,
+    assertionReason: cleanAR,
     matchPairs: cleanMatchPairs,
     options: cleanOptions,
     optionMedia: raw.optionMedia,

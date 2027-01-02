@@ -29,6 +29,7 @@ import {
   getQuestionPyqInfo,
 } from '../utils/bloomsTaxonomy';
 import { McqVisualMedia } from './McqVisualMedia';
+import { FormattedQuestionText } from './FormattedQuestionText';
 
 interface ResultsViewProps {
   result: TestAttemptResult;
@@ -563,14 +564,23 @@ export function ResultsView({
                     </div>
                   )}
 
-                  <h3 className="font-display font-semibold text-base text-[#1C1E21] leading-relaxed mb-2">
-                    {q.question}
-                  </h3>
+                  <div className="mb-3">
+                    <FormattedQuestionText
+                      text={q.question}
+                      className="font-display font-medium text-[15px] sm:text-base text-[#1C1E21] leading-relaxed"
+                      listClassName="text-xs sm:text-sm text-[#1C1E21] leading-relaxed"
+                    />
+                  </div>
 
                   {showHindi && q.bilingualHi?.question && (
-                    <p className="text-sm text-[#374151] leading-relaxed mb-4">
-                      {q.bilingualHi.question}
-                    </p>
+                    <div className="mb-4 p-3 rounded-xl bg-[#F7F8FA] border border-[#E4E6EB]">
+                      <FormattedQuestionText
+                        text={q.bilingualHi.question}
+                        leadPrefix="हिन्दी:"
+                        className="text-sm text-[#1C1E21] leading-relaxed"
+                        listClassName="text-xs sm:text-sm text-[#1C1E21] leading-relaxed"
+                      />
+                    </div>
                   )}
 
                   {q.questionMedia && (

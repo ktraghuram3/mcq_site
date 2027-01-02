@@ -11,7 +11,7 @@ import {
   Trash2,
   TrendingUp,
 } from 'lucide-react';
-import type { McqQuestion, TestAttemptResult } from '../types/portal';
+import type { CampusUserAccount, McqQuestion, TestAttemptResult } from '../types/portal';
 import {
   computeStudentPerformanceProfile,
   formatQuestionFormatLabel,
@@ -29,6 +29,8 @@ interface ProgressViewProps {
   attempts: TestAttemptResult[];
   allQuestions: McqQuestion[];
   bookmarkedIds: string[];
+  activeUser: CampusUserAccount | null;
+  onOpenLogin: () => void;
   onPracticeMistakes: (missedQuestionIds: string[]) => void;
   onViewAttempt: (attempt: TestAttemptResult) => void;
   onToggleBookmark: (questionId: string) => void;
@@ -43,6 +45,8 @@ export function ProgressView({
   attempts,
   allQuestions,
   bookmarkedIds,
+  activeUser,
+  onOpenLogin,
   onPracticeMistakes,
   onViewAttempt,
   onToggleBookmark,
@@ -72,7 +76,24 @@ export function ProgressView({
             My Progress &amp; Bookmarks
           </h1>
           <p className="text-sm text-[#65676B] mt-1">
-            Review your test scores, accuracy trends, missed questions, and saved bookmarks.
+            {activeUser ? (
+              <span>
+                Signed in as <strong className="text-[#1C1E21]">{activeUser.fullName}</strong> (
+                {activeUser.code} · {activeUser.role})
+              </span>
+            ) : (
+              <span>
+                Guest session.{' '}
+                <button
+                  type="button"
+                  onClick={onOpenLogin}
+                  className="font-semibold text-[#167C73] hover:underline"
+                >
+                  Sign in with your ERP account
+                </button>{' '}
+                to sync progress with Faculty Monitor.
+              </span>
+            )}
           </p>
         </div>
 

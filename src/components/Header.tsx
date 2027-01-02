@@ -1,36 +1,47 @@
 import { useState } from 'react';
-import { ArrowLeft, Menu, Moon, Sun, X } from 'lucide-react';
-import type { PortalTab } from '../types/portal';
+import { ArrowLeft, LogIn, LogOut, Menu, Moon, Sun, UserCircle2, X } from 'lucide-react';
+import type { CampusUserAccount, PortalTab } from '../types/portal';
+import { isFacultyRole } from '../utils/campusAuth';
 
 interface HeaderProps {
   activeTab: PortalTab;
+  activeUser: CampusUserAccount | null;
   onNavigate: (tab: PortalTab) => void;
   onQuickMock: () => void;
+  onOpenLogin: () => void;
+  onSignOut: () => void;
   isTestActive: boolean;
   hasQuestions: boolean;
   darkMode: boolean;
   onToggleTheme: () => void;
 }
 
-const NAV_ITEMS: Array<{ id: PortalTab; label: string }> = [
-  { id: 'home', label: 'Home' },
-  { id: 'catalog', label: 'Question Bank' },
-  { id: 'progress', label: 'My Progress' },
-];
-
 export function Header({
   activeTab,
+  activeUser,
   onNavigate,
   onQuickMock,
+  onOpenLogin,
+  onSignOut,
   isTestActive,
   hasQuestions,
   darkMode,
   onToggleTheme,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+
+  const showFacultyTab = isFacultyRole(activeUser?.role);
+  const navItems: Array<{ id: PortalTab; label: string }> = [
+    { id: 'home', label: 'Home' },
+    { id: 'catalog', label: 'Question Bank' },
+    { id: 'progress', label: 'My Progress' },
+    ...(showFacultyTab ? [{ id: 'faculty' as const, label: 'Faculty Monitor' }] : []),
+  ];
 
   const handleNav = (tab: PortalTab) => {
     setMobileMenuOpen(false);
+    setAccountMenuOpen(false);
     onNavigate(tab);
   };
 
@@ -66,7 +77,7 @@ export function Header({
         </div>
 
         <nav aria-label="Primary navigation" className="hidden md:flex items-center gap-6">
-          {NAV_ITEMS.map((item) => {
+          {navItems.map((item) => {
             const isCurrent =
               activeTab === item.id ||
               (item.id === 'catalog' && (activeTab === 'test' || activeTab === 'results'));
@@ -88,7 +99,7 @@ export function Header({
           })}
         </nav>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={onToggleTheme}
@@ -98,6 +109,63 @@ export function Header({
           >
             {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
+
+          {/* Campus Account / Sign In */}
+          {activeUser ? (
+            <div className="relative hidden sm:block">
+              <button
+                type="button"
+                onClick={() => setAccountMenuOpen((o) => !o)}
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#CED0D4] bg-white hover:border-[#167C73] text-xs font-semibold text-[#1C1E21] transition-colors whitespace-nowrap"
+              >
+                <UserCircle2 className="w-4 h-4 text-[#167C73] shrink-0" />
+                <span className="max-w-[140px] truncate">{activeUser.fullName}</span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#F0F2F5] text-[#167C73]">
+                  {activeUser.role}
+                </span>
+              </button>
+              {accountMenuOpen && (
+                <div className="absolute right-0 mt-2 w-60 rounded-xl border border-[#CED0D4] bg-white shadow-xl p-2 z-40">
+                  <div className="px-3 py-2 border-b border-[#E4E6EB] mb-1">
+                    <p className="font-semibold text-xs text-[#1C1E21]">{activeUser.fullName}</p>
+                    <p className="text-[11px] font-mono-tabular text-[#65676B] truncate">
+                      {activeUser.code} · {activeUser.email}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      onOpenLogin();
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#1C1E21] hover:bg-[#F0F2F5]"
+                  >
+                    Switch Account
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      onSignOut();
+                    }}
+                    className="w-full text-left px-3 py-2 rounded-lg text-xs font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] flex items-center gap-1.5"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onOpenLogin}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#CED0D4] bg-white hover:border-[#167C73] hover:text-[#167C73] text-xs font-semibold text-[#1C1E21] transition-colors whitespace-nowrap"
+            >
+              <LogIn className="w-3.5 h-3.5" />
+              <span>Sign In</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -111,7 +179,7 @@ export function Header({
           <button
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#CED0D4] text-[#1C1E21] hover:bg-[#F0F2F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#167C73]"
+            className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[#CED0D4] text-[#1C1E21] hover:bg-[#F0F2F5]"
             aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileMenuOpen}
           >
@@ -129,24 +197,49 @@ export function Header({
             <ArrowLeft className="w-4 h-4" />
             <span>Back to ClassTurn</span>
           </a>
-          {NAV_ITEMS.map((item) => {
-            const isCurrent = activeTab === item.id;
-            return (
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => handleNav(item.id)}
+              className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                activeTab === item.id
+                  ? 'bg-[#F0F2F5] text-[#167C73] font-semibold'
+                  : 'text-[#1C1E21] hover:bg-[#F0F2F5]'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+          <div className="pt-2 flex flex-col gap-2">
+            {activeUser ? (
+              <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#F7F8FA] border border-[#CED0D4] text-xs">
+                <span className="font-semibold text-[#1C1E21] truncate">
+                  {activeUser.fullName} ({activeUser.role})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onSignOut();
+                  }}
+                  className="font-semibold text-[#B91C1C] ml-2"
+                >
+                  Sign Out
+                </button>
+              </div>
+            ) : (
               <button
-                key={item.id}
                 type="button"
-                onClick={() => handleNav(item.id)}
-                className={`w-full text-left px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  isCurrent
-                    ? 'bg-[#F0F2F5] text-[#167C73] font-semibold'
-                    : 'text-[#1C1E21] hover:bg-[#F0F2F5]'
-                }`}
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenLogin();
+                }}
+                className="w-full py-2.5 px-4 text-sm font-semibold text-[#1C1E21] border border-[#CED0D4] rounded-lg"
               >
-                {item.label}
+                Sign In (ERP Account)
               </button>
-            );
-          })}
-          <div className="pt-2">
+            )}
             <button
               type="button"
               disabled={!isTestActive && !hasQuestions}

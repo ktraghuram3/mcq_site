@@ -1,6 +1,13 @@
 import { useMemo, useState } from 'react';
-import { ArrowRight, SlidersHorizontal } from 'lucide-react';
-import type { PortalTab, TestMode } from '../types/portal';
+import { ArrowRight, CheckCircle2, ClipboardList, ShieldCheck, SlidersHorizontal } from 'lucide-react';
+import type {
+  AssignedMcqTest,
+  CampusUserAccount,
+  PortalTab,
+  TestAttemptResult,
+  TestMode,
+} from '../types/portal';
+import { isFacultyRole } from '../utils/campusAuth';
 import {
   cleanChapterTitle,
   type BankBookSummary,
@@ -11,9 +18,13 @@ interface HomeViewProps {
   totalQuestions: number;
   completedAttemptsCount: number;
   isLoadingBank: boolean;
+  activeUser: CampusUserAccount | null;
+  studentAttempts: TestAttemptResult[];
+  assignedTests: AssignedMcqTest[];
   preparedBankIndex: ClassturnBankIndex | null;
   onStartPreparedBook: (book: BankBookSummary, mode: TestMode) => void;
   onStartPreparedChapter: (book: BankBookSummary, chapterCode: string, mode: TestMode) => void;
+  onStartAssignedTest: (assignment: AssignedMcqTest) => void;
   onNavigate: (tab: PortalTab) => void;
   onOpenQBankBuilder: () => void;
   onStartQuickMixedTest: () => void;
@@ -25,9 +36,13 @@ export function HomeView({
   totalQuestions,
   completedAttemptsCount,
   isLoadingBank,
+  activeUser,
+  studentAttempts,
+  assignedTests,
   preparedBankIndex,
   onStartPreparedBook,
   onStartPreparedChapter,
+  onStartAssignedTest,
   onNavigate,
   onOpenQBankBuilder,
   onStartQuickMixedTest,
@@ -44,6 +59,15 @@ export function HomeView({
       ),
     [books]
   );
+
+  const visibleAssignments = useMemo(() => {
+    if (!activeUser || activeUser.role !== 'Student') return [];
+    return assignedTests.filter(
+      (t) =>
+        t.targetDepartment === 'ALL' ||
+        activeUser.department.toUpperCase().includes(t.targetDepartment)
+    );
+  }, [activeUser, assignedTests]);
 
   const toggleExpand = (subjectId: string) => {
     setExpandedBooks((prev) => ({ ...prev, [subjectId]: !prev[subjectId] }));
@@ -88,6 +112,16 @@ export function HomeView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {isFacultyRole(activeUser?.role) && (
+            <button
+              type="button"
+              onClick={() => onNavigate('faculty')}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#167C73] text-[#167C73] hover:bg-[#167C73] hover:text-white text-xs font-semibold transition-colors whitespace-nowrap"
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Faculty Monitor</span>
+            </button>
+          )}
           <button
             type="button"
             disabled={totalQuestions === 0}
@@ -108,6 +142,58 @@ export function HomeView({
           </button>
         </div>
       </section>
+
+      {/* Assigned by Faculty (only visible to signed-in students with matching assignments) */}
+      {visibleAssignments.length > 0 && (
+        <section
+          aria-label="Tests assigned by faculty"
+          className="mb-6 rounded-2xl border border-[#CED0D4] bg-[#F7F8FA] p-4 sm:p-5"
+        >
+          <div className="flex items-center gap-2 text-xs font-bold text-[#167C73] mb-3">
+            <ClipboardList className="w-4 h-4" />
+            <span>Assigned by Faculty ({visibleAssignments.length})</span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {visibleAssignments.map((asgn) => {
+              const doneAttempt = studentAttempts.find(
+                (a) => a.assignmentId === asgn.id
+              );
+              return (
+                <div
+                  key={asgn.id}
+                  className="rounded-xl border border-[#CED0D4] bg-white px-4 py-3.5 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-display font-bold text-sm text-[#1C1E21] truncate">
+                      {asgn.title}
+                    </p>
+                    <p className="text-xs text-[#65676B] mt-0.5 tabular-nums">
+                      {asgn.questionCount} Qs · {asgn.durationMinutes} min ·{' '}
+                      {asgn.mode === 'exam' ? 'Timed Mock' : 'Practice'} · By {asgn.assignedByName}
+                    </p>
+                  </div>
+                  {doneAttempt ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#065F46] text-xs font-semibold tabular-nums shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>
+                        Done ({doneAttempt.score}/{doneAttempt.maxScore})
+                      </span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onStartAssignedTest(asgn)}
+                      className="px-3.5 py-1.5 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                    >
+                      Start Test
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Subjects & Chapters Directly Above the Fold */}
       {isLoadingBank && books.length === 0 ? (
