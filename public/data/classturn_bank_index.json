@@ -1,9 +1,9 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-02T07:35:31+00:00",
+  "updatedAt": "2027-01-02T08:02:01+00:00",
   "totalBooks": 2,
-  "totalQuestions": 1954,
-  "totalUniqueSvgs": 178,
+  "totalQuestions": 2034,
+  "totalUniqueSvgs": 196,
   "books": [
     {
       "subjectId": "SUB_SCH_C10_BIOLOGY",
@@ -23,11 +23,11 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 670,
+      "totalQuestions": 750,
       "totalUnits": 11,
-      "totalTestSets": 39,
-      "totalUniqueSvgs": 23,
-      "blindVerifiedCount": 670,
+      "totalTestSets": 43,
+      "totalUniqueSvgs": 41,
+      "blindVerifiedCount": 750,
       "chapters": [
         {
           "chapterNo": 1,
@@ -43,18 +43,18 @@
           "chapterCode": "UNIT_acids-bases-and-salts",
           "unitName": "Acids, Bases and Salts",
           "chapterTitle": "Acids, Bases and Salts",
-          "questionCount": 106,
-          "testSetCount": 6,
-          "svgCount": 11
+          "questionCount": 127,
+          "testSetCount": 7,
+          "svgCount": 15
         },
         {
           "chapterNo": 3,
           "chapterCode": "UNIT_metals-and-non-metals",
           "unitName": "Metals and Non-metals",
           "chapterTitle": "Metals and Non-metals",
-          "questionCount": 46,
-          "testSetCount": 3,
-          "svgCount": 0
+          "questionCount": 105,
+          "testSetCount": 6,
+          "svgCount": 14
         },
         {
           "chapterNo": 4,
