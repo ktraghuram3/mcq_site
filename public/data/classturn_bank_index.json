@@ -1,9 +1,9 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-02T08:29:33+00:00",
+  "updatedAt": "2027-01-02T09:06:31+00:00",
   "totalBooks": 2,
-  "totalQuestions": 2110,
-  "totalUniqueSvgs": 214,
+  "totalQuestions": 2195,
+  "totalUniqueSvgs": 231,
   "books": [
     {
       "subjectId": "SUB_SCH_C10_BIOLOGY",
@@ -23,11 +23,11 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 826,
+      "totalQuestions": 911,
       "totalUnits": 11,
-      "totalTestSets": 46,
-      "totalUniqueSvgs": 59,
-      "blindVerifiedCount": 826,
+      "totalTestSets": 51,
+      "totalUniqueSvgs": 76,
+      "blindVerifiedCount": 911,
       "chapters": [
         {
           "chapterNo": 1,
@@ -70,18 +70,18 @@
           "chapterCode": "UNIT_life-processes",
           "unitName": "Life Processes",
           "chapterTitle": "Life Processes",
-          "questionCount": 112,
-          "testSetCount": 6,
-          "svgCount": 6
+          "questionCount": 163,
+          "testSetCount": 9,
+          "svgCount": 16
         },
         {
           "chapterNo": 7,
           "chapterCode": "UNIT_control-and-coordination",
           "unitName": "Control and Coordination",
           "chapterTitle": "Control and Coordination",
-          "questionCount": 31,
-          "testSetCount": 2,
-          "svgCount": 0
+          "questionCount": 65,
+          "testSetCount": 4,
+          "svgCount": 7
         },
         {
           "chapterNo": 8,
