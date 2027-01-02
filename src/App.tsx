@@ -35,8 +35,6 @@ import {
   questionMatchesTrack,
   type BankBookSummary,
   type ClassturnBankIndex,
-  type SubjectUnitGroup,
-  type UnitTestSet,
 } from './utils/classturnBankLoader';
 import {
   clearAttemptsForUser,
@@ -67,6 +65,7 @@ export default function App() {
   const [loginModalOpen, setLoginModalOpen] = useState(false);
 
   const [selectedCategoryId, setSelectedCategoryId] = useState<ExamCategoryId | null>(null);
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const [allAttempts, setAllAttempts] = useState<TestAttemptResult[]>(() => loadAttempts());
   const [assignedTests, setAssignedTests] = useState<AssignedMcqTest[]>(() =>
     loadAssignedTests()
@@ -279,29 +278,9 @@ export default function App() {
     [allQuestions]
   );
 
-  const handleStartUnitTestSet = useCallback(
-    (book: BankBookSummary, unit: SubjectUnitGroup, testSet: UnitTestSet, mode: TestMode) => {
-      if (testSet.questions.length === 0) return;
-      setActiveResult(null);
-      setActiveTest({
-        examId: testSet.id,
-        examName: `${book.title} · ${unit.unitName} — Test ${testSet.setNumber}`,
-        categoryId: book.categoryId,
-        categoryName:
-          EXAM_CATEGORIES.find((c) => c.id === book.categoryId)?.name ?? book.subject,
-        branch: unit.unitName,
-        mode,
-        durationMinutes: testSet.durationMinutes,
-        markingScheme: book.markingScheme,
-        questions: testSet.questions,
-      });
-      setActiveTab('test');
-    },
-    []
-  );
-
   const handleBrowseBookInCatalog = useCallback((book: BankBookSummary) => {
-    setSelectedCategoryId(book.categoryId);
+    setSelectedSubjectId(book.subjectId);
+    setSelectedCategoryId(null);
     setActiveTab('catalog');
   }, []);
 
@@ -525,7 +504,10 @@ export default function App() {
         activeTab={activeTab}
         activeUser={activeUser}
         onNavigate={(tab) => {
-          if (tab !== 'catalog') setSelectedCategoryId(null);
+          if (tab !== 'catalog') {
+            setSelectedCategoryId(null);
+            setSelectedSubjectId(null);
+          }
           setActiveTab(tab);
         }}
         onQuickMock={handleStartQuickMixedTest}
@@ -548,28 +530,40 @@ export default function App() {
             studentAttempts={userAttempts}
             assignedTests={assignedTests}
             preparedBankIndex={preparedBankIndex}
-            onStartPreparedBook={handleStartPreparedBook}
-            onStartUnitTestSet={handleStartUnitTestSet}
             onStartAssignedTest={handleStartAssignedTest}
             onNavigate={(tab) => setActiveTab(tab)}
             onOpenQBankBuilder={() => setQbankBuilderOpen(true)}
             onStartQuickMixedTest={handleStartQuickMixedTest}
-            onBrowseBookInCatalog={handleBrowseBookInCatalog}
+            onOpenSubject={handleBrowseBookInCatalog}
           />
         )}
 
         {activeTab === 'catalog' && (
           <ExamCatalogView
             categories={EXAM_CATEGORIES}
+            books={preparedBankIndex?.books ?? []}
             tracks={allTracks}
             questions={allQuestions}
             selectedCategoryId={selectedCategoryId}
-            onSelectCategory={setSelectedCategoryId}
+            selectedSubjectId={selectedSubjectId}
+            onSelectCategory={(id) => {
+              setSelectedCategoryId(id);
+              if (id) setSelectedSubjectId(null);
+            }}
+            onSelectSubject={(id) => {
+              setSelectedSubjectId(id);
+              if (id) setSelectedCategoryId(null);
+            }}
             onStartExam={handleStartExamTrack}
+            onStartPreparedBook={handleStartPreparedBook}
             onStartCategoryPractice={handleStartCategoryPractice}
             onStartCustomFilteredTest={handleStartCustomFilteredTest}
             onOpenQBankBuilder={() => setQbankBuilderOpen(true)}
-            onBackHome={() => setActiveTab('home')}
+            onBackHome={() => {
+              setSelectedCategoryId(null);
+              setSelectedSubjectId(null);
+              setActiveTab('home');
+            }}
           />
         )}
 

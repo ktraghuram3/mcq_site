@@ -1,21 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
-  Building2,
+  ChevronDown,
   ChevronRight,
-  CircuitBoard,
-  Clock,
-  Cpu,
-  GraduationCap,
-  Landmark,
   RotateCcw,
-  Scale,
   Search,
   SlidersHorizontal,
-  Stethoscope,
-  Train,
 } from 'lucide-react';
 import type {
   DifficultyTier,
@@ -26,7 +17,10 @@ import type {
   QuestionFormat,
   TestMode,
 } from '../types/portal';
-import { questionMatchesTrack } from '../utils/classturnBankLoader';
+import {
+  questionMatchesTrack,
+  type BankBookSummary,
+} from '../utils/classturnBankLoader';
 import {
   classifyQuestionBlooms,
   getQuestionPyqInfo,
@@ -36,11 +30,15 @@ import { formatQuestionFormatLabel, getQuestionFormat } from '../utils/examEngin
 
 interface ExamCatalogViewProps {
   categories: ExamCategory[];
+  books: BankBookSummary[];
   tracks: ExamTrack[];
   questions: McqQuestion[];
   selectedCategoryId: ExamCategoryId | null;
+  selectedSubjectId: string | null;
   onSelectCategory: (id: ExamCategoryId | null) => void;
+  onSelectSubject: (id: string | null) => void;
   onStartExam: (track: ExamTrack, mode: TestMode) => void;
+  onStartPreparedBook: (book: BankBookSummary, mode: TestMode) => void;
   onStartCategoryPractice: (category: ExamCategory, mode: TestMode) => void;
   onStartCustomFilteredTest: (
     title: string,
@@ -52,27 +50,19 @@ interface ExamCatalogViewProps {
   onBackHome: () => void;
 }
 
-const CATEGORY_ICON_MAP = {
-  Cpu,
-  Stethoscope,
-  Landmark,
-  CircuitBoard,
-  Train,
-  Building2,
-  Scale,
-  BookOpen,
-  GraduationCap,
-} as const;
-
 type ContentTypeFilter = 'all' | 'pyq' | 'visual' | 'bilingual';
 
 export function ExamCatalogView({
   categories,
+  books,
   tracks,
   questions,
   selectedCategoryId,
+  selectedSubjectId,
   onSelectCategory,
+  onSelectSubject,
   onStartExam,
+  onStartPreparedBook,
   onStartCategoryPractice,
   onStartCustomFilteredTest,
   onOpenQBankBuilder,
@@ -83,6 +73,7 @@ export function ExamCatalogView({
   const [bloomsFilter, setBloomsFilter] = useState<'all' | DifficultyTier>('all');
   const [contentFilter, setContentFilter] = useState<ContentTypeFilter>('all');
   const [formatFilter, setFormatFilter] = useState<'all' | QuestionFormat>('all');
+  const [openUnitKey, setOpenUnitKey] = useState<string | null>(null);
 
   const activeCategories = useMemo(
     () => categories.filter((c) => questions.some((q) => q.categoryId === c.id)),
@@ -92,6 +83,11 @@ export function ExamCatalogView({
   const selectedCategory = useMemo(
     () => activeCategories.find((c) => c.id === selectedCategoryId) ?? null,
     [activeCategories, selectedCategoryId]
+  );
+
+  const selectedSubject = useMemo(
+    () => books.find((b) => b.subjectId === selectedSubjectId) ?? null,
+    [books, selectedSubjectId]
   );
 
   const availableStats = useMemo(() => {
@@ -113,7 +109,8 @@ export function ExamCatalogView({
 
   const filteredPoolQuestions = useMemo(() => {
     return questions.filter((q) => {
-      if (selectedCategoryId && q.categoryId !== selectedCategoryId) return false;
+      if (selectedSubjectId && !q.examId.startsWith(`ct-bank-${selectedSubjectId}-`)) return false;
+      if (!selectedSubjectId && selectedCategoryId && q.categoryId !== selectedCategoryId) return false;
       if (bloomsFilter !== 'all') {
         const { difficultyTier } = classifyQuestionBlooms(q);
         if (difficultyTier !== bloomsFilter) return false;
@@ -127,6 +124,7 @@ export function ExamCatalogView({
           q.examName,
           q.branch,
           q.subject,
+          q.unitName ?? '',
           q.chapterTitle ?? '',
           q.topic,
           q.question,
@@ -138,14 +136,15 @@ export function ExamCatalogView({
       }
       return true;
     });
-  }, [questions, selectedCategoryId, bloomsFilter, contentFilter, formatFilter, normalizedQuery]);
+  }, [questions, selectedSubjectId, selectedCategoryId, bloomsFilter, contentFilter, formatFilter, normalizedQuery]);
 
   const hasActiveAcademicFilter =
     bloomsFilter !== 'all' || contentFilter !== 'all' || formatFilter !== 'all';
 
   const matchingTracks = useMemo(() => {
     return tracks.filter((track) => {
-      if (selectedCategoryId && track.categoryId !== selectedCategoryId) return false;
+      if (selectedSubjectId && track.subjectId !== selectedSubjectId) return false;
+      if (!selectedSubjectId && selectedCategoryId && track.categoryId !== selectedCategoryId) return false;
       const trackQuestions = filteredPoolQuestions.filter((q) => questionMatchesTrack(q, track));
       if (hasActiveAcademicFilter && trackQuestions.length === 0) return false;
       if (!normalizedQuery) return true;
@@ -163,10 +162,10 @@ export function ExamCatalogView({
         .toLowerCase();
       return text.includes(normalizedQuery);
     });
-  }, [tracks, selectedCategoryId, normalizedQuery, questions, filteredPoolQuestions, hasActiveAcademicFilter]);
+  }, [tracks, selectedSubjectId, selectedCategoryId, normalizedQuery, questions, filteredPoolQuestions, hasActiveAcademicFilter]);
 
   const groupedMatchingTracks = useMemo(() => {
-    const groups = new Map<string, { subject: string; unitName: string; tracks: ExamTrack[] }>();
+    const groups = new Map<string, { key: string; subject: string; unitName: string; tracks: ExamTrack[] }>();
     for (const track of matchingTracks) {
       const subjectLabel = track.subjects[0] || track.branch;
       const unitLabel = track.unitName || track.code;
@@ -175,25 +174,36 @@ export function ExamCatalogView({
       if (existing) {
         existing.tracks.push(track);
       } else {
-        groups.set(key, { subject: subjectLabel, unitName: unitLabel, tracks: [track] });
+        groups.set(key, { key, subject: subjectLabel, unitName: unitLabel, tracks: [track] });
       }
     }
     return Array.from(groups.values());
   }, [matchingTracks]);
+
+  useEffect(() => {
+    if (groupedMatchingTracks.length === 0) {
+      setOpenUnitKey(null);
+      return;
+    }
+    if (!openUnitKey || !groupedMatchingTracks.some((g) => g.key === openUnitKey)) {
+      setOpenUnitKey(groupedMatchingTracks[0].key);
+    }
+  }, [selectedSubjectId, selectedCategoryId, groupedMatchingTracks]);
 
   const countQuestionsForCategory = (catId: ExamCategoryId) =>
     filteredPoolQuestions.filter((q) => q.categoryId === catId).length;
 
   const customFilterLabel = useMemo(() => {
     const parts: string[] = [];
-    if (selectedCategory) parts.push(selectedCategory.shortName);
+    if (selectedSubject) parts.push(selectedSubject.title);
+    else if (selectedCategory) parts.push(selectedCategory.shortName);
     if (formatFilter !== 'all') parts.push(formatQuestionFormatLabel(formatFilter));
     if (bloomsFilter !== 'all') parts.push(`${bloomsFilter} Level`);
     if (contentFilter === 'pyq') parts.push('PYQ');
     if (contentFilter === 'visual') parts.push('With Diagrams');
     if (contentFilter === 'bilingual') parts.push('EN + हिन्दी');
     return parts.length > 0 ? parts.join(' · ') : 'Filtered Practice Set';
-  }, [selectedCategory, formatFilter, bloomsFilter, contentFilter]);
+  }, [selectedSubject, selectedCategory, formatFilter, bloomsFilter, contentFilter]);
 
   const contentOptions: Array<{ id: ContentTypeFilter; label: string }> = [
     { id: 'all', label: 'All Questions' },
@@ -214,14 +224,23 @@ export function ExamCatalogView({
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
-              onClick={() => (selectedCategory ? onSelectCategory(null) : onBackHome())}
+              onClick={() => {
+                if (selectedSubject) {
+                  onSelectSubject(null);
+                  onBackHome();
+                } else if (selectedCategory) {
+                  onSelectCategory(null);
+                } else {
+                  onBackHome();
+                }
+              }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#167C73] text-[#167C73] hover:bg-[#F0F2F5] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back</span>
             </button>
 
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm">
+            <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-sm">
               <button
                 type="button"
                 onClick={onBackHome}
@@ -232,20 +251,23 @@ export function ExamCatalogView({
               <ChevronRight className="w-4 h-4 text-[#65676B] shrink-0" aria-hidden="true" />
               <button
                 type="button"
-                onClick={() => onSelectCategory(null)}
+                onClick={() => {
+                  onSelectSubject(null);
+                  onSelectCategory(null);
+                }}
                 className={`whitespace-nowrap ${
-                  selectedCategory
+                  selectedSubject || selectedCategory
                     ? 'text-[#167C73] hover:underline font-medium'
                     : 'text-[#1C1E21] font-semibold bg-[#F0F2F5] px-2.5 py-0.5 rounded-md'
                 }`}
               >
                 Question Bank
               </button>
-              {selectedCategory && (
+              {(selectedSubject || selectedCategory) && (
                 <>
                   <ChevronRight className="w-4 h-4 text-[#65676B] shrink-0" aria-hidden="true" />
                   <span className="text-[#1C1E21] font-semibold bg-[#F0F2F5] px-2.5 py-0.5 rounded-md whitespace-nowrap">
-                    {selectedCategory.name}
+                    {selectedSubject ? selectedSubject.title : selectedCategory?.name}
                   </span>
                 </>
               )}
@@ -426,7 +448,7 @@ export function ExamCatalogView({
         </div>
       </section>
 
-      {!selectedCategory && !normalizedQuery && !hasActiveAcademicFilter && (
+      {!selectedSubject && !selectedCategory && !normalizedQuery && !hasActiveAcademicFilter && (
         <section aria-labelledby="select-category-heading">
           <div className="mb-5">
             <h1
@@ -436,63 +458,54 @@ export function ExamCatalogView({
               Question Bank
             </h1>
             <p className="text-sm text-[#65676B] mt-1">
-              Choose a category or jump into any chapter below.
+              Choose a subject to view its units and 20-MCQ test sets.
             </p>
           </div>
 
-          {activeCategories.length === 0 ? (
+          {books.length === 0 ? (
             <div className="bg-[#F7F8FA] rounded-2xl border border-dashed border-[#CED0D4] p-10 text-center text-sm text-[#65676B]">
-              No questions are available right now.
+              No subjects are available right now.
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {activeCategories.map((cat) => {
-                const Icon = CATEGORY_ICON_MAP[cat.iconName];
-                const qCount = countQuestionsForCategory(cat.id);
-                const tCount = tracks.filter((t) => t.categoryId === cat.id).length;
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {books.map((book) => {
+                const bookTracks = tracks.filter((t) => t.subjectId === book.subjectId);
+                const unitNames = new Set(bookTracks.map((t) => t.unitName || t.code));
+                const uCount = unitNames.size || book.totalUnits || book.chapters.length;
+                const tCount = bookTracks.length || book.totalTestSets || 0;
+                const qCount = book.totalQuestions;
 
                 return (
-                  <article
-                    key={cat.id}
-                    className="bg-white rounded-2xl border border-[#CED0D4] hover:border-[#167C73] p-6 flex flex-col justify-between transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                  <button
+                    key={book.subjectId}
+                    type="button"
+                    onClick={() => onSelectSubject(book.subjectId)}
+                    className="group text-left bg-white rounded-xl border border-[#CED0D4] hover:border-[#167C73] p-5 flex flex-col justify-between gap-4 transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.06)] focus:outline-none focus:ring-2 focus:ring-[#167C73]/30"
                   >
                     <div>
-                      <div className="flex items-center justify-between gap-3 mb-4">
-                        <div className="w-10 h-10 rounded-xl bg-[#F0F2F5] border border-[#E4E6EB] text-[#167C73] flex items-center justify-center shrink-0">
-                          <Icon className="w-5 h-5" />
-                        </div>
-                        <span className="text-xs font-medium text-[#65676B] tabular-nums">
-                          {tCount} Sets · {qCount} Questions
+                      <div className="flex items-center justify-between gap-2 mb-1.5">
+                        <span className="text-[11px] font-bold text-[#167C73] uppercase tracking-wide">
+                          {book.subject}
+                        </span>
+                        <span className="text-[11px] font-semibold text-[#65676B] tabular-nums">
+                          {book.markingScheme.label}
                         </span>
                       </div>
 
-                      <h2 className="font-display font-bold text-lg text-[#1C1E21] mb-1.5">
-                        {cat.name}
+                      <h2 className="font-display font-bold text-base sm:text-lg text-[#1C1E21] leading-snug group-hover:text-[#167C73] transition-colors">
+                        {book.title}
                       </h2>
-                      <p className="text-xs font-medium text-[#167C73] mb-3">{cat.tagline}</p>
-                      <p className="text-sm text-[#65676B] leading-relaxed mb-4">
-                        {cat.description}
+                      <p className="text-xs text-[#65676B] mt-1 tabular-nums">
+                        {uCount} {uCount === 1 ? 'Unit' : 'Units'} · {tCount}{' '}
+                        {tCount === 1 ? 'Test' : 'Tests'} · {qCount} Qs
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2.5 pt-4 border-t border-[#E4E6EB]">
-                      <button
-                        type="button"
-                        onClick={() => onSelectCategory(cat.id)}
-                        className="flex-1 py-2.5 px-4 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
-                      >
-                        <span>View Units &amp; Tests</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onStartCategoryPractice(cat, selectedMode)}
-                        className="py-2.5 px-3.5 rounded-lg border border-[#CED0D4] hover:border-[#167C73] text-[#1C1E21] hover:text-[#167C73] text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-                      >
-                        All {qCount} Qs
-                      </button>
+                    <div className="flex items-center justify-between text-xs font-semibold text-[#167C73] pt-3 border-t border-[#E4E6EB]">
+                      <span>Open Units &amp; Tests</span>
+                      <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                     </div>
-                  </article>
+                  </button>
                 );
               })}
             </div>
@@ -500,43 +513,59 @@ export function ExamCatalogView({
         </section>
       )}
 
-      {(selectedCategory || normalizedQuery || hasActiveAcademicFilter) && (
+      {(selectedSubject || selectedCategory || normalizedQuery || hasActiveAcademicFilter) && (
         <section aria-labelledby="papers-heading">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
             <div>
               <h1 id="papers-heading" className="font-display font-bold text-2xl text-[#1C1E21]">
-                {selectedCategory
+                {selectedSubject
+                  ? selectedSubject.title
+                  : selectedCategory
                   ? selectedCategory.name
                   : hasActiveAcademicFilter
                   ? customFilterLabel
                   : `Search Results for "${searchQuery.trim()}"`}
               </h1>
               <p className="text-sm text-[#65676B] mt-1 tabular-nums">
-                {filteredPoolQuestions.length} question{filteredPoolQuestions.length === 1 ? '' : 's'} across{' '}
-                {matchingTracks.length} set{matchingTracks.length === 1 ? '' : 's'}
+                {groupedMatchingTracks.length}{' '}
+                {groupedMatchingTracks.length === 1 ? 'Unit' : 'Units'} · {matchingTracks.length}{' '}
+                {matchingTracks.length === 1 ? 'Test' : 'Tests'} · {filteredPoolQuestions.length}{' '}
+                Questions
               </p>
             </div>
 
-            {selectedCategory && countQuestionsForCategory(selectedCategory.id) > 0 && (
+            {selectedSubject ? (
               <button
                 type="button"
-                onClick={() =>
-                  hasActiveAcademicFilter
-                    ? onStartCustomFilteredTest(
-                        customFilterLabel,
-                        selectedCategory.tagline,
-                        filteredPoolQuestions.filter((q) => q.categoryId === selectedCategory.id),
-                        selectedMode
-                      )
-                    : onStartCategoryPractice(selectedCategory, selectedMode)
-                }
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#167C73] text-[#167C73] hover:bg-[#167C73] hover:text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                onClick={() => onStartPreparedBook(selectedSubject, 'exam')}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[#167C73] text-[#167C73] hover:bg-[#167C73] hover:text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
               >
-                <span>
-                  Start All ({countQuestionsForCategory(selectedCategory.id)} Questions)
-                </span>
+                <span>Quick 20-MCQ Mock</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
+            ) : (
+              selectedCategory &&
+              countQuestionsForCategory(selectedCategory.id) > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    hasActiveAcademicFilter
+                      ? onStartCustomFilteredTest(
+                          customFilterLabel,
+                          selectedCategory.tagline,
+                          filteredPoolQuestions.filter((q) => q.categoryId === selectedCategory.id),
+                          selectedMode
+                        )
+                      : onStartCategoryPractice(selectedCategory, selectedMode)
+                  }
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg border border-[#167C73] text-[#167C73] hover:bg-[#167C73] hover:text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+                >
+                  <span>
+                    Start All ({countQuestionsForCategory(selectedCategory.id)} Questions)
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )
             )}
           </div>
 
@@ -556,6 +585,7 @@ export function ExamCatalogView({
                   setContentFilter('all');
                   setFormatFilter('all');
                   onSelectCategory(null);
+                  onSelectSubject(null);
                 }}
                 className="px-4 py-2 rounded-lg bg-[#167C73] text-white text-xs font-semibold hover:bg-[#0F5C54]"
               >
@@ -563,72 +593,66 @@ export function ExamCatalogView({
               </button>
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-2.5">
               {groupedMatchingTracks.map((group) => {
                 const groupQuestionsCount = group.tracks.reduce(
                   (sum, tr) =>
                     sum + filteredPoolQuestions.filter((q) => questionMatchesTrack(q, tr)).length,
                   0
                 );
+                const isOpen = Boolean(
+                  normalizedQuery || hasActiveAcademicFilter || openUnitKey === group.key
+                );
                 return (
                   <article
-                    key={`${group.subject}::${group.unitName}`}
-                    className="bg-white rounded-2xl border border-[#CED0D4] p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                    key={group.key}
+                    className={`bg-white rounded-xl border transition-colors ${
+                      isOpen ? 'border-[#167C73]' : 'border-[#CED0D4] hover:border-[#167C73]'
+                    }`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[#E4E6EB]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setOpenUnitKey((prev) => (prev === group.key ? null : group.key))
+                      }
+                      aria-expanded={isOpen}
+                      className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left"
+                    >
                       <div className="min-w-0">
-                        <span className="text-[11px] font-bold text-[#167C73] uppercase tracking-wide">
-                          {group.subject}
-                        </span>
-                        <h2 className="font-display font-bold text-lg text-[#1C1E21]">
+                        {!selectedSubject && (
+                          <span className="block text-[10px] font-bold text-[#167C73] uppercase tracking-wide">
+                            {group.subject}
+                          </span>
+                        )}
+                        <h2 className="font-display font-bold text-sm sm:text-base text-[#1C1E21] leading-snug">
                           {group.unitName}
                         </h2>
                       </div>
-                      <span className="text-xs font-semibold text-[#65676B] tabular-nums whitespace-nowrap">
-                        {groupQuestionsCount} Question{groupQuestionsCount === 1 ? '' : 's'} ·{' '}
-                        {group.tracks.length} Test{group.tracks.length === 1 ? '' : 's'}
-                      </span>
-                    </div>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="text-xs font-medium text-[#65676B] tabular-nums whitespace-nowrap">
+                          {groupQuestionsCount} Qs · {group.tracks.length}{' '}
+                          {group.tracks.length === 1 ? 'Test' : 'Tests'}
+                        </span>
+                        <ChevronDown
+                          className={`w-4 h-4 text-[#65676B] transition-transform ${
+                            isOpen ? 'rotate-180 text-[#167C73]' : ''
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </button>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                      {group.tracks.map((track) => {
-                        const trackFilteredQs = filteredPoolQuestions.filter((q) =>
-                          questionMatchesTrack(q, track)
-                        );
-                        const qCount = trackFilteredQs.length;
-                        const visualCount = trackFilteredQs.filter(hasQuestionVisualMedia).length;
-                        const testTitle = track.setNumber ? `Test ${track.setNumber}` : track.name;
-                        return (
-                          <div
-                            key={track.id}
-                            className="rounded-xl border border-[#CED0D4] bg-[#F7F8FA] hover:border-[#167C73] p-3.5 flex flex-col justify-between gap-3 transition-colors"
-                          >
-                            <div>
-                              <div className="flex items-center justify-between gap-2 mb-1">
-                                <h3 className="font-display font-bold text-sm text-[#1C1E21]">
-                                  {testTitle}
-                                </h3>
-                                <span className="text-xs font-semibold text-[#167C73] tabular-nums">
-                                  {qCount} Q{qCount === 1 ? '' : 's'}
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#65676B] tabular-nums">
-                                <span className="inline-flex items-center gap-1">
-                                  <Clock className="w-3 h-3 text-[#167C73]" aria-hidden="true" />
-                                  {track.durationMinutes} min
-                                </span>
-                                <span aria-hidden="true">·</span>
-                                <span>{track.markingScheme.label}</span>
-                                {visualCount > 0 && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span>{visualCount} diagram{visualCount === 1 ? '' : 's'}</span>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-
+                    {isOpen && (
+                      <div className="px-4 pb-4 pt-3 border-t border-[#E4E6EB] flex flex-wrap gap-2">
+                        {group.tracks.map((track) => {
+                          const trackFilteredQs = filteredPoolQuestions.filter((q) =>
+                            questionMatchesTrack(q, track)
+                          );
+                          const qCount = trackFilteredQs.length;
+                          const testTitle = track.setNumber ? `Test ${track.setNumber}` : track.name;
+                          return (
                             <button
+                              key={track.id}
                               type="button"
                               onClick={() =>
                                 hasActiveAcademicFilter
@@ -641,17 +665,16 @@ export function ExamCatalogView({
                                   : onStartExam(track, selectedMode)
                               }
                               disabled={qCount === 0}
-                              className="w-full py-2 px-3 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-between transition-colors whitespace-nowrap"
+                              title={`${group.unitName} — ${testTitle} (${qCount} Qs · ${track.durationMinutes} min · ${selectedMode === 'exam' ? 'Timed Mock' : 'Practice'})`}
+                              className="px-3.5 py-2 rounded-lg border border-[#CED0D4] bg-[#F7F8FA] hover:bg-[#167C73] hover:text-white hover:border-[#167C73] disabled:opacity-50 text-xs font-semibold text-[#1C1E21] transition-colors tabular-nums whitespace-nowrap"
                             >
-                              <span>
-                                {selectedMode === 'exam' ? 'Start Mock' : 'Start Practice'}
-                              </span>
-                              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                              <span>{testTitle}</span>
+                              <span className="opacity-70 ml-1.5">({qCount} Qs)</span>
                             </button>
-                          </div>
-                        );
-                      })}
-                    </div>
+                          );
+                        })}
+                      </div>
+                    )}
                   </article>
                 );
               })}

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ArrowRight, CheckCircle2, ClipboardList, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import type {
   AssignedMcqTest,
@@ -6,15 +6,12 @@ import type {
   McqQuestion,
   PortalTab,
   TestAttemptResult,
-  TestMode,
 } from '../types/portal';
 import { isFacultyRole } from '../utils/campusAuth';
 import {
   buildUnitTestSetsForBook,
   type BankBookSummary,
   type ClassturnBankIndex,
-  type SubjectUnitGroup,
-  type UnitTestSet,
 } from '../utils/classturnBankLoader';
 
 interface HomeViewProps {
@@ -26,21 +23,12 @@ interface HomeViewProps {
   studentAttempts: TestAttemptResult[];
   assignedTests: AssignedMcqTest[];
   preparedBankIndex: ClassturnBankIndex | null;
-  onStartPreparedBook: (book: BankBookSummary, mode: TestMode) => void;
-  onStartUnitTestSet: (
-    book: BankBookSummary,
-    unit: SubjectUnitGroup,
-    testSet: UnitTestSet,
-    mode: TestMode
-  ) => void;
   onStartAssignedTest: (assignment: AssignedMcqTest) => void;
   onNavigate: (tab: PortalTab) => void;
   onOpenQBankBuilder: () => void;
   onStartQuickMixedTest: () => void;
-  onBrowseBookInCatalog: (book: BankBookSummary) => void;
+  onOpenSubject: (book: BankBookSummary) => void;
 }
-
-const DEFAULT_VISIBLE_UNITS = 4;
 
 export function HomeView({
   totalQuestions,
@@ -51,26 +39,25 @@ export function HomeView({
   studentAttempts,
   assignedTests,
   preparedBankIndex,
-  onStartPreparedBook,
-  onStartUnitTestSet,
   onStartAssignedTest,
   onNavigate,
   onOpenQBankBuilder,
   onStartQuickMixedTest,
-  onBrowseBookInCatalog,
+  onOpenSubject,
 }: HomeViewProps) {
-  const [expandedBooks, setExpandedBooks] = useState<Record<string, boolean>>({});
-  const [bookModes, setBookModes] = useState<Record<string, TestMode>>({});
-
   const books = useMemo(() => preparedBankIndex?.books ?? [], [preparedBankIndex]);
 
-  const unitGroupsBySubject = useMemo(() => {
-    const out: Record<string, SubjectUnitGroup[]> = {};
+  const subjectStatsById = useMemo(() => {
+    const out: Record<string, { units: number; sets: number }> = {};
     for (const book of books) {
       const bookQs = allQuestions.filter((q) =>
         q.examId.startsWith(`ct-bank-${book.subjectId}-`)
       );
-      out[book.subjectId] = buildUnitTestSetsForBook(book, bookQs, 20);
+      const units = buildUnitTestSetsForBook(book, bookQs, 20);
+      out[book.subjectId] = {
+        units: units.length || book.totalUnits || book.chapters.length,
+        sets: units.reduce((sum, u) => sum + u.sets.length, 0) || book.totalTestSets || 0,
+      };
     }
     return out;
   }, [books, allQuestions]);
@@ -79,12 +66,14 @@ export function HomeView({
     let units = 0;
     let sets = 0;
     for (const book of books) {
-      const list = unitGroupsBySubject[book.subjectId] ?? [];
-      units += list.length;
-      for (const u of list) sets += u.sets.length;
+      const st = subjectStatsById[book.subjectId];
+      if (st) {
+        units += st.units;
+        sets += st.sets;
+      }
     }
     return { totalActiveUnits: units, totalTestSets: sets };
-  }, [books, unitGroupsBySubject]);
+  }, [books, subjectStatsById]);
 
   const visibleAssignments = useMemo(() => {
     if (!activeUser || activeUser.role !== 'Student') return [];
@@ -94,10 +83,6 @@ export function HomeView({
         activeUser.department.toUpperCase().includes(t.targetDepartment)
     );
   }, [activeUser, assignedTests]);
-
-  const toggleExpand = (subjectId: string) => {
-    setExpandedBooks((prev) => ({ ...prev, [subjectId]: !prev[subjectId] }));
-  };
 
   return (
     <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
@@ -225,13 +210,13 @@ export function HomeView({
         </section>
       )}
 
-      {/* Subjects & Chapters Directly Above the Fold */}
+      {/* Compact Subject Cards (Progressive Disclosure) */}
       {isLoadingBank && books.length === 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5" aria-busy="true">
-          {[0, 1].map((idx) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" aria-busy="true">
+          {[0, 1, 2].map((idx) => (
             <div
               key={idx}
-              className="rounded-xl border border-[#E4E6EB] bg-[#F7F8FA] p-6 h-52 animate-pulse"
+              className="rounded-xl border border-[#E4E6EB] bg-[#F7F8FA] p-5 h-36 animate-pulse"
             />
           ))}
         </div>
@@ -241,151 +226,50 @@ export function HomeView({
             No subjects are loaded right now
           </p>
           <p className="text-sm text-[#65676B]">
-            Please refresh the page in a moment to view available subjects and unit tests.
+            Please refresh the page in a moment to view available subjects.
           </p>
         </div>
       ) : (
-        <section aria-label="Available subjects, units, and 20-MCQ test sets">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <section aria-label="Available subjects">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {books.map((book) => {
-              const units = unitGroupsBySubject[book.subjectId] ?? [];
-              const bookSetsCount = units.reduce((sum, u) => sum + u.sets.length, 0);
-              const isExpanded = Boolean(expandedBooks[book.subjectId]);
-              const visibleUnits = isExpanded
-                ? units
-                : units.slice(0, DEFAULT_VISIBLE_UNITS);
-              const hiddenCount = Math.max(0, units.length - DEFAULT_VISIBLE_UNITS);
-              const selectedMode: TestMode = bookModes[book.subjectId] ?? 'practice';
-
+              const st = subjectStatsById[book.subjectId] ?? { units: 0, sets: 0 };
               return (
-                <article
+                <button
                   key={book.subjectId}
-                  className="rounded-2xl border border-[#CED0D4] bg-white p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.06)] flex flex-col justify-between gap-5 hover:border-[#167C73] transition-colors"
+                  type="button"
+                  onClick={() => onOpenSubject(book)}
+                  className="group text-left rounded-xl border border-[#CED0D4] bg-white hover:border-[#167C73] p-5 shadow-[0_1px_2px_rgba(0,0,0,0.06)] flex flex-col justify-between gap-4 transition-colors focus:outline-none focus:ring-2 focus:ring-[#167C73]/30"
                 >
                   <div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center justify-between gap-2 mb-1.5">
                       <span className="text-[11px] font-bold text-[#167C73] uppercase tracking-wide">
                         {book.subject}
                       </span>
-                      <div className="flex items-center gap-2">
-                        <div
-                          role="group"
-                          aria-label={`Test mode for ${book.title}`}
-                          className="inline-flex items-center p-0.5 rounded-lg bg-[#F0F2F5] border border-[#E4E6EB]"
-                        >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setBookModes((prev) => ({ ...prev, [book.subjectId]: 'practice' }))
-                            }
-                            aria-pressed={selectedMode === 'practice'}
-                            className={`px-2 py-0.5 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
-                              selectedMode === 'practice'
-                                ? 'bg-[#167C73] text-white'
-                                : 'text-[#65676B] hover:text-[#1C1E21]'
-                            }`}
-                          >
-                            Practice
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setBookModes((prev) => ({ ...prev, [book.subjectId]: 'exam' }))
-                            }
-                            aria-pressed={selectedMode === 'exam'}
-                            className={`px-2 py-0.5 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
-                              selectedMode === 'exam'
-                                ? 'bg-[#167C73] text-white'
-                                : 'text-[#65676B] hover:text-[#1C1E21]'
-                            }`}
-                          >
-                            Timed Mock
-                          </button>
-                        </div>
-                        <span className="text-[11px] font-semibold text-[#65676B] tabular-nums">
-                          {book.markingScheme.label}
-                        </span>
-                      </div>
+                      <span className="text-[11px] font-semibold text-[#65676B] tabular-nums">
+                        {book.markingScheme.label}
+                      </span>
                     </div>
 
-                    <h2 className="font-display font-bold text-xl text-[#1C1E21] mb-1">
+                    <h2 className="font-display font-bold text-base sm:text-lg text-[#1C1E21] leading-snug group-hover:text-[#167C73] transition-colors">
                       {book.title}
                     </h2>
-                    <p className="text-xs text-[#65676B] mb-4 tabular-nums">
-                      {book.totalQuestions} Questions · {units.length}{' '}
-                      {units.length === 1 ? 'Unit' : 'Units'} · {bookSetsCount} Tests · EN + हिन्दी
+                    <p className="text-xs text-[#65676B] mt-1 tabular-nums">
+                      {st.units} {st.units === 1 ? 'Unit' : 'Units'} · {st.sets}{' '}
+                      {st.sets === 1 ? 'Test' : 'Tests'} · {book.totalQuestions} Qs
                     </p>
-
-                    {units.length > 0 && (
-                      <div className="space-y-2.5">
-                        {visibleUnits.map((unit) => (
-                          <div
-                            key={unit.unitSlug}
-                            className="rounded-xl border border-[#E4E6EB] bg-[#F7F8FA] p-3"
-                          >
-                            <div className="flex items-start justify-between gap-2 mb-2">
-                              <h3 className="text-xs sm:text-[13px] font-bold text-[#1C1E21] leading-snug">
-                                {unit.unitName}
-                              </h3>
-                              <span className="text-[11px] font-medium text-[#65676B] tabular-nums whitespace-nowrap shrink-0">
-                                {unit.totalQuestions} Qs · {unit.sets.length}{' '}
-                                {unit.sets.length === 1 ? 'Test' : 'Tests'}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap gap-1.5">
-                              {unit.sets.map((testSet) => (
-                                <button
-                                  key={testSet.id}
-                                  type="button"
-                                  onClick={() =>
-                                    onStartUnitTestSet(book, unit, testSet, selectedMode)
-                                  }
-                                  title={`${book.title} · ${unit.unitName} — ${testSet.label} (${selectedMode === 'exam' ? 'Timed Mock' : 'Practice'})`}
-                                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#167C73] hover:text-white hover:border-[#167C73] border border-[#CED0D4] text-xs font-medium text-[#1C1E21] transition-colors tabular-nums whitespace-nowrap"
-                                >
-                                  <span>Test {testSet.setNumber}</span>
-                                  <span className="opacity-70 ml-1">({testSet.questions.length})</span>
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                        ))}
-
-                        {hiddenCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => toggleExpand(book.subjectId)}
-                            className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[#167C73] hover:bg-[#F0F2F5] transition-colors"
-                          >
-                            {isExpanded ? 'Show fewer units' : `+${hiddenCount} more unit${hiddenCount === 1 ? '' : 's'}`}
-                          </button>
-                        )}
-                      </div>
-                    )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-[#E4E6EB]">
-                    <button
-                      type="button"
-                      onClick={() => onBrowseBookInCatalog(book)}
-                      className="flex-1 min-w-[140px] py-2.5 px-4 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] text-white text-xs font-semibold transition-colors whitespace-nowrap"
-                    >
-                      Browse All Units &amp; Tests
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onStartPreparedBook(book, 'exam')}
-                      className="flex-1 min-w-[140px] py-2.5 px-4 rounded-lg border border-[#167C73] bg-white text-[#167C73] hover:bg-[#F0F2F5] text-xs font-semibold transition-colors whitespace-nowrap"
-                    >
-                      Quick 20-MCQ Mock
-                    </button>
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#167C73] pt-3 border-t border-[#E4E6EB]">
+                    <span>Open Units &amp; Tests</span>
+                    <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
                   </div>
-                </article>
+                </button>
               );
             })}
           </div>
 
-          <div className="mt-6 flex items-center justify-end">
+          <div className="mt-5 flex items-center justify-end">
             <button
               type="button"
               onClick={() => onNavigate('catalog')}
