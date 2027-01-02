@@ -1,9 +1,9 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-02T10:24:24+00:00",
+  "updatedAt": "2027-01-02T10:40:23+00:00",
   "totalBooks": 2,
-  "totalQuestions": 2345,
-  "totalUniqueSvgs": 260,
+  "totalQuestions": 2419,
+  "totalUniqueSvgs": 274,
   "books": [
     {
       "subjectId": "SUB_SCH_C10_BIOLOGY",
@@ -23,11 +23,11 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 1061,
+      "totalQuestions": 1135,
       "totalUnits": 11,
-      "totalTestSets": 59,
-      "totalUniqueSvgs": 105,
-      "blindVerifiedCount": 1061,
+      "totalTestSets": 62,
+      "totalUniqueSvgs": 119,
+      "blindVerifiedCount": 1135,
       "chapters": [
         {
           "chapterNo": 1,
@@ -179,7 +179,7 @@
           "unitSlug": "light-reflection-and-refraction",
           "unitName": "Light – Reflection and Refraction",
           "chapterTitle": "Light – Reflection and Refraction",
-          "questionCount": 146,
+          "questionCount": 153,
           "testSetCount": 8,
           "setCounts": [
             20,
@@ -189,9 +189,9 @@
             20,
             20,
             20,
-            6
+            13
           ],
-          "svgCount": 9
+          "svgCount": 11
         },
         {
           "chapterNo": 12,
@@ -199,13 +199,15 @@
           "unitSlug": "the-human-eye-and-the-colourful-world",
           "unitName": "The Human Eye and the Colourful World",
           "chapterTitle": "The Human Eye and the Colourful World",
-          "questionCount": 32,
-          "testSetCount": 2,
+          "questionCount": 74,
+          "testSetCount": 4,
           "setCounts": [
             20,
-            12
+            20,
+            20,
+            14
           ],
-          "svgCount": 0
+          "svgCount": 8
         },
         {
           "chapterNo": 13,
@@ -213,12 +215,13 @@
           "unitSlug": "electricity",
           "unitName": "Electricity",
           "chapterTitle": "Electricity",
-          "questionCount": 8,
-          "testSetCount": 1,
+          "questionCount": 33,
+          "testSetCount": 2,
           "setCounts": [
-            8
+            20,
+            13
           ],
-          "svgCount": 0
+          "svgCount": 4
         }
       ],
       "dataUrl": "./data/books/SUB_SCH_C10_BIOLOGY.json",
