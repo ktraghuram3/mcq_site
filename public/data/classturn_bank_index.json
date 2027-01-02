@@ -1,9 +1,9 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-02T05:27:27+00:00",
+  "updatedAt": "2027-01-02T07:04:04+00:00",
   "totalBooks": 2,
-  "totalQuestions": 1969,
-  "totalUniqueSvgs": 155,
+  "totalQuestions": 1875,
+  "totalUniqueSvgs": 161,
   "books": [
     {
       "subjectId": "SUB_SCH_C10_BIOLOGY",
@@ -23,67 +23,115 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 685,
-      "totalChunksCompleted": 81,
+      "totalQuestions": 591,
+      "totalChunksCompleted": 71,
       "totalChunksInBook": 158,
-      "totalUniqueSvgs": 0,
-      "blindVerifiedCount": 685,
+      "totalUniqueSvgs": 6,
+      "blindVerifiedCount": 591,
       "chapters": [
         {
           "chapterNo": 1,
           "chapterCode": "CH01",
           "chapterTitle": "jesc101",
-          "questionCount": 87,
-          "svgCount": 0,
-          "chunkCount": 10
+          "questionCount": 66,
+          "svgCount": 6,
+          "chunkCount": 7
         },
         {
           "chapterNo": 2,
           "chapterCode": "CH02",
           "chapterTitle": "jesc102",
-          "questionCount": 122,
+          "questionCount": 49,
           "svgCount": 0,
-          "chunkCount": 14
+          "chunkCount": 6
         },
         {
           "chapterNo": 3,
           "chapterCode": "CH03",
           "chapterTitle": "jesc103",
-          "questionCount": 114,
+          "questionCount": 46,
           "svgCount": 0,
-          "chunkCount": 13
+          "chunkCount": 5
         },
         {
           "chapterNo": 4,
           "chapterCode": "CH04",
           "chapterTitle": "jesc104",
-          "questionCount": 135,
+          "questionCount": 93,
           "svgCount": 0,
-          "chunkCount": 17
+          "chunkCount": 12
         },
         {
           "chapterNo": 5,
           "chapterCode": "CH05",
           "chapterTitle": "jesc105 (Part 1)",
-          "questionCount": 80,
+          "questionCount": 39,
           "svgCount": 0,
-          "chunkCount": 10
+          "chunkCount": 5
         },
         {
           "chapterNo": 6,
           "chapterCode": "CH06",
           "chapterTitle": "jesc105 (Part 2)",
-          "questionCount": 81,
+          "questionCount": 49,
           "svgCount": 0,
-          "chunkCount": 9
+          "chunkCount": 6
         },
         {
           "chapterNo": 7,
           "chapterCode": "CH07",
           "chapterTitle": "jesc106",
-          "questionCount": 66,
+          "questionCount": 31,
+          "svgCount": 0,
+          "chunkCount": 4
+        },
+        {
+          "chapterNo": 8,
+          "chapterCode": "CH08",
+          "chapterTitle": "jesc107",
+          "questionCount": 60,
           "svgCount": 0,
           "chunkCount": 8
+        },
+        {
+          "chapterNo": 9,
+          "chapterCode": "CH09",
+          "chapterTitle": "jesc108",
+          "questionCount": 21,
+          "svgCount": 0,
+          "chunkCount": 3
+        },
+        {
+          "chapterNo": 10,
+          "chapterCode": "CH10",
+          "chapterTitle": "jesc109 (Part 1)",
+          "questionCount": 43,
+          "svgCount": 0,
+          "chunkCount": 5
+        },
+        {
+          "chapterNo": 11,
+          "chapterCode": "CH11",
+          "chapterTitle": "jesc109 (Part 2)",
+          "questionCount": 54,
+          "svgCount": 0,
+          "chunkCount": 5
+        },
+        {
+          "chapterNo": 12,
+          "chapterCode": "CH12",
+          "chapterTitle": "jesc110",
+          "questionCount": 32,
+          "svgCount": 0,
+          "chunkCount": 4
+        },
+        {
+          "chapterNo": 13,
+          "chapterCode": "CH13",
+          "chapterTitle": "jesc111",
+          "questionCount": 8,
+          "svgCount": 0,
+          "chunkCount": 1
         }
       ],
       "dataUrl": "./data/books/SUB_SCH_C10_BIOLOGY.json",
