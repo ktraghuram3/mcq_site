@@ -1,9 +1,9 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-02T09:38:22+00:00",
+  "updatedAt": "2027-01-02T10:10:41+00:00",
   "totalBooks": 2,
-  "totalQuestions": 2271,
-  "totalUniqueSvgs": 246,
+  "totalQuestions": 2345,
+  "totalUniqueSvgs": 260,
   "books": [
     {
       "subjectId": "SUB_SCH_C10_BIOLOGY",
@@ -23,11 +23,11 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 987,
+      "totalQuestions": 1061,
       "totalUnits": 11,
-      "totalTestSets": 55,
-      "totalUniqueSvgs": 91,
-      "blindVerifiedCount": 987,
+      "totalTestSets": 59,
+      "totalUniqueSvgs": 105,
+      "blindVerifiedCount": 1061,
       "chapters": [
         {
           "chapterNo": 1,
@@ -97,18 +97,18 @@
           "chapterCode": "UNIT_heredity",
           "unitName": "Heredity",
           "chapterTitle": "Heredity",
-          "questionCount": 21,
-          "testSetCount": 2,
-          "svgCount": 0
+          "questionCount": 46,
+          "testSetCount": 3,
+          "svgCount": 5
         },
         {
           "chapterNo": 10,
           "chapterCode": "UNIT_light-reflection-and-refraction",
           "unitName": "Light – Reflection and Refraction",
           "chapterTitle": "Light – Reflection and Refraction",
-          "questionCount": 97,
-          "testSetCount": 5,
-          "svgCount": 0
+          "questionCount": 146,
+          "testSetCount": 8,
+          "svgCount": 9
         },
         {
           "chapterNo": 12,
