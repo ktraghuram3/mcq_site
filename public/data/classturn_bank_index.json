@@ -1,9 +1,9 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-02T09:06:31+00:00",
+  "updatedAt": "2027-01-02T09:38:22+00:00",
   "totalBooks": 2,
-  "totalQuestions": 2195,
-  "totalUniqueSvgs": 231,
+  "totalQuestions": 2271,
+  "totalUniqueSvgs": 246,
   "books": [
     {
       "subjectId": "SUB_SCH_C10_BIOLOGY",
@@ -23,11 +23,11 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 911,
+      "totalQuestions": 987,
       "totalUnits": 11,
-      "totalTestSets": 51,
-      "totalUniqueSvgs": 76,
-      "blindVerifiedCount": 911,
+      "totalTestSets": 55,
+      "totalUniqueSvgs": 91,
+      "blindVerifiedCount": 987,
       "chapters": [
         {
           "chapterNo": 1,
@@ -79,18 +79,18 @@
           "chapterCode": "UNIT_control-and-coordination",
           "unitName": "Control and Coordination",
           "chapterTitle": "Control and Coordination",
-          "questionCount": 65,
-          "testSetCount": 4,
-          "svgCount": 7
+          "questionCount": 91,
+          "testSetCount": 5,
+          "svgCount": 12
         },
         {
           "chapterNo": 8,
           "chapterCode": "UNIT_how-do-organisms-reproduce",
           "unitName": "How do Organisms Reproduce?",
           "chapterTitle": "How do Organisms Reproduce?",
-          "questionCount": 60,
-          "testSetCount": 3,
-          "svgCount": 0
+          "questionCount": 110,
+          "testSetCount": 6,
+          "svgCount": 10
         },
         {
           "chapterNo": 9,
