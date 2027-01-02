@@ -1,9 +1,9 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-02T07:07:02+00:00",
+  "updatedAt": "2027-01-02T07:35:31+00:00",
   "totalBooks": 2,
-  "totalQuestions": 1875,
-  "totalUniqueSvgs": 161,
+  "totalQuestions": 1954,
+  "totalUniqueSvgs": 178,
   "books": [
     {
       "subjectId": "SUB_SCH_C10_BIOLOGY",
@@ -23,29 +23,29 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 591,
+      "totalQuestions": 670,
       "totalUnits": 11,
-      "totalTestSets": 35,
-      "totalUniqueSvgs": 6,
-      "blindVerifiedCount": 591,
+      "totalTestSets": 39,
+      "totalUniqueSvgs": 23,
+      "blindVerifiedCount": 670,
       "chapters": [
         {
           "chapterNo": 1,
           "chapterCode": "UNIT_chemical-reactions-and-equations",
           "unitName": "Chemical Reactions and Equations",
           "chapterTitle": "Chemical Reactions and Equations",
-          "questionCount": 66,
-          "testSetCount": 4,
-          "svgCount": 6
+          "questionCount": 88,
+          "testSetCount": 5,
+          "svgCount": 12
         },
         {
           "chapterNo": 2,
           "chapterCode": "UNIT_acids-bases-and-salts",
           "unitName": "Acids, Bases and Salts",
           "chapterTitle": "Acids, Bases and Salts",
-          "questionCount": 49,
-          "testSetCount": 3,
-          "svgCount": 0
+          "questionCount": 106,
+          "testSetCount": 6,
+          "svgCount": 11
         },
         {
           "chapterNo": 3,
