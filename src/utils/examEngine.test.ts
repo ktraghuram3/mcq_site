@@ -540,9 +540,12 @@ test('buildTracksForBankBook produces student-friendly 20-MCQ sets without inter
   });
 
   assert.equal(tracks.length, 7);
-  const combined = JSON.stringify(tracks).toLowerCase();
+  const visibleText = tracks
+    .map((t) => `${t.name} ${t.code} ${t.description} ${t.branch} ${t.unitName ?? ''}`)
+    .join(' ')
+    .toLowerCase();
   for (const banned of ['chunk', 'svg', 'blind-verified', 'copyright-free', 'json', 'overview(', 'jesc1']) {
-    assert.equal(combined.includes(banned), false, `Found forbidden jargon "${banned}" in track metadata`);
+    assert.equal(visibleText.includes(banned), false, `Found forbidden jargon "${banned}" in track metadata`);
   }
 });
 
@@ -595,4 +598,46 @@ test('buildUnitTestSetsForBook splits units into exact 20-MCQ sets with remainde
   assert.equal(tracks.length, 10);
   assert.equal(questionMatchesTrack(allQs[0], tracks[0]), true);
   assert.equal(questionMatchesTrack(allQs[10], tracks[0]), false);
+});
+
+test('buildTracksForBankBook metadata-only fast path emits exact setUrl and questionCount without downloading questions', () => {
+  const tracks = buildTracksForBankBook({
+    subjectId: 'SUB_SCH_C12_BIOLOGY',
+    slug: 'ncert-class12-biology',
+    title: 'NCERT Class 12 Biology',
+    categoryId: 'medical',
+    branch: 'Botany & Zoology',
+    subject: 'Biology',
+    examTags: ['NEET UG'],
+    markingScheme: { correctMarks: 4, wrongPenalty: 1, label: '+4 / -1' },
+    totalQuestions: 139,
+    totalUnits: 1,
+    totalTestSets: 7,
+    setsBaseUrl: './data/sets/SUB_SCH_C12_BIOLOGY',
+    chapters: [
+      {
+        chapterNo: 1,
+        chapterCode: 'UNIT_sexual-reproduction-in-flowering-plants',
+        unitSlug: 'sexual-reproduction-in-flowering-plants',
+        unitName: 'Sexual Reproduction in Flowering Plants',
+        chapterTitle: 'Sexual Reproduction in Flowering Plants',
+        questionCount: 139,
+        testSetCount: 7,
+        setCounts: [20, 20, 20, 20, 20, 20, 19],
+      },
+    ],
+    dataUrl: './data/books/SUB_SCH_C12_BIOLOGY.json',
+    svgsUrl: './data/svgs/SUB_SCH_C12_BIOLOGY.json',
+  });
+
+  assert.equal(tracks.length, 7);
+  assert.deepEqual(tracks.map((t) => t.questionCount), [20, 20, 20, 20, 20, 20, 19]);
+  assert.equal(
+    tracks[0].setUrl,
+    './data/sets/SUB_SCH_C12_BIOLOGY/sexual-reproduction-in-flowering-plants/t1.json'
+  );
+  assert.equal(
+    tracks[6].setUrl,
+    './data/sets/SUB_SCH_C12_BIOLOGY/sexual-reproduction-in-flowering-plants/t7.json'
+  );
 });

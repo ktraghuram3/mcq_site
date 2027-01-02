@@ -3,20 +3,17 @@ import { ArrowRight, CheckCircle2, ClipboardList, ShieldCheck, SlidersHorizontal
 import type {
   AssignedMcqTest,
   CampusUserAccount,
-  McqQuestion,
   PortalTab,
   TestAttemptResult,
 } from '../types/portal';
 import { isFacultyRole } from '../utils/campusAuth';
 import {
-  buildUnitTestSetsForBook,
   type BankBookSummary,
   type ClassturnBankIndex,
 } from '../utils/classturnBankLoader';
 
 interface HomeViewProps {
   totalQuestions: number;
-  allQuestions: McqQuestion[];
   completedAttemptsCount: number;
   isLoadingBank: boolean;
   activeUser: CampusUserAccount | null;
@@ -32,7 +29,6 @@ interface HomeViewProps {
 
 export function HomeView({
   totalQuestions,
-  allQuestions,
   completedAttemptsCount,
   isLoadingBank,
   activeUser,
@@ -50,17 +46,16 @@ export function HomeView({
   const subjectStatsById = useMemo(() => {
     const out: Record<string, { units: number; sets: number }> = {};
     for (const book of books) {
-      const bookQs = allQuestions.filter((q) =>
-        q.examId.startsWith(`ct-bank-${book.subjectId}-`)
-      );
-      const units = buildUnitTestSetsForBook(book, bookQs, 20);
+      const activeChs = book.chapters.filter((ch) => ch.questionCount > 0);
       out[book.subjectId] = {
-        units: units.length || book.totalUnits || book.chapters.length,
-        sets: units.reduce((sum, u) => sum + u.sets.length, 0) || book.totalTestSets || 0,
+        units: book.totalUnits ?? activeChs.length,
+        sets:
+          book.totalTestSets ??
+          activeChs.reduce((sum, ch) => sum + (ch.testSetCount ?? Math.ceil(ch.questionCount / 20)), 0),
       };
     }
     return out;
-  }, [books, allQuestions]);
+  }, [books]);
 
   const { totalActiveUnits, totalTestSets } = useMemo(() => {
     let units = 0;

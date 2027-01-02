@@ -198,9 +198,12 @@ export interface ExamTrack {
   markingScheme: MarkingScheme;
   subjects: string[];
   unitName?: string;
+  unitSlug?: string;
   subjectId?: string;
   setNumber?: number;
   totalSetsInUnit?: number;
+  questionCount?: number;
+  setUrl?: string;
   questionIds?: string[];
 }
 

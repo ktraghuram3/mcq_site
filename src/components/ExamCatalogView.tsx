@@ -62,8 +62,13 @@ export function ExamCatalogView({
   const [openUnitKey, setOpenUnitKey] = useState<string | null>(null);
 
   const activeCategories = useMemo(
-    () => categories.filter((c) => questions.some((q) => q.categoryId === c.id)),
-    [categories, questions]
+    () =>
+      categories.filter(
+        (c) =>
+          tracks.some((t) => t.categoryId === c.id) ||
+          questions.some((q) => q.categoryId === c.id)
+      ),
+    [categories, tracks, questions]
   );
 
   const selectedCategory = useMemo(
@@ -148,6 +153,9 @@ export function ExamCatalogView({
   }, [selectedSubjectId, selectedCategoryId, groupedMatchingTracks]);
 
   const countQuestionsForCategory = (catId: ExamCategoryId) =>
+    tracks
+      .filter((t) => t.categoryId === catId)
+      .reduce((sum, t) => sum + (t.questionCount ?? 0), 0) ||
     filteredPoolQuestions.filter((q) => q.categoryId === catId).length;
 
   return (
@@ -364,7 +372,9 @@ export function ExamCatalogView({
               <p className="text-sm text-[#65676B] mt-1 tabular-nums">
                 {groupedMatchingTracks.length}{' '}
                 {groupedMatchingTracks.length === 1 ? 'Unit' : 'Units'} · {matchingTracks.length}{' '}
-                {matchingTracks.length === 1 ? 'Test' : 'Tests'} · {filteredPoolQuestions.length}{' '}
+                {matchingTracks.length === 1 ? 'Test' : 'Tests'} ·{' '}
+                {matchingTracks.reduce((sum, tr) => sum + (tr.questionCount ?? 0), 0) ||
+                  filteredPoolQuestions.length}{' '}
                 Questions
               </p>
             </div>
@@ -420,7 +430,9 @@ export function ExamCatalogView({
               {groupedMatchingTracks.map((group) => {
                 const groupQuestionsCount = group.tracks.reduce(
                   (sum, tr) =>
-                    sum + filteredPoolQuestions.filter((q) => questionMatchesTrack(q, tr)).length,
+                    sum +
+                    (tr.questionCount ??
+                      filteredPoolQuestions.filter((q) => questionMatchesTrack(q, tr)).length),
                   0
                 );
                 const isOpen = Boolean(normalizedQuery || openUnitKey === group.key);
@@ -466,10 +478,9 @@ export function ExamCatalogView({
                     {isOpen && (
                       <div className="px-4 pb-4 pt-3 border-t border-[#E4E6EB] flex flex-wrap gap-2">
                         {group.tracks.map((track) => {
-                          const trackFilteredQs = filteredPoolQuestions.filter((q) =>
-                            questionMatchesTrack(q, track)
-                          );
-                          const qCount = trackFilteredQs.length;
+                          const qCount =
+                            track.questionCount ??
+                            filteredPoolQuestions.filter((q) => questionMatchesTrack(q, track)).length;
                           const testTitle = track.setNumber ? `Test ${track.setNumber}` : track.name;
                           return (
                             <button

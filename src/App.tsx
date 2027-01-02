@@ -31,7 +31,9 @@ import {
 import { evaluateTestAttempt } from './utils/examEngine';
 import { enrichMcqQuestion } from './utils/bloomsTaxonomy';
 import {
-  loadClassturnPreparedBank,
+  loadBookQuestions,
+  loadClassturnBankIndex,
+  loadTestSetPayload,
   questionMatchesTrack,
   type BankBookSummary,
   type ClassturnBankIndex,
@@ -80,6 +82,8 @@ export default function App() {
   const [customQuestions] = useState<McqQuestion[]>(() => loadCustomQuestions());
   const [qbankBuilderOpen, setQbankBuilderOpen] = useState(false);
   const [isLoadingBank, setIsLoadingBank] = useState(true);
+  const [isLoadingAllBooks, setIsLoadingAllBooks] = useState(false);
+  const [loadingTestLabel, setLoadingTestLabel] = useState<string | null>(null);
 
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
@@ -122,11 +126,10 @@ export default function App() {
   useEffect(() => {
     let cancelled = false;
     setIsLoadingBank(true);
-    loadClassturnPreparedBank()
+    loadClassturnBankIndex()
       .then((loaded) => {
         if (cancelled) return;
         if (loaded.index) setPreparedBankIndex(loaded.index);
-        setPreparedQuestions(loaded.questions);
         setPreparedTracks(loaded.tracks);
       })
       .finally(() => {
@@ -136,6 +139,43 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  const mergeLoadedQuestions = useCallback((incoming: McqQuestion[]) => {
+    if (incoming.length === 0) return;
+    setPreparedQuestions((prev) => {
+      const seen = new Set(prev.map((q) => q.id));
+      let added = false;
+      const next = [...prev];
+      for (const q of incoming) {
+        if (!seen.has(q.id)) {
+          seen.add(q.id);
+          next.push(q);
+          added = true;
+        }
+      }
+      return added ? next : prev;
+    });
+  }, []);
+
+  const ensureAllBooksLoaded = useCallback(async (): Promise<McqQuestion[]> => {
+    const books = preparedBankIndex?.books ?? [];
+    if (books.length === 0) return [];
+    setIsLoadingAllBooks(true);
+    try {
+      const version = preparedBankIndex?.updatedAt;
+      const lists = await Promise.all(books.map((b) => loadBookQuestions(b, version)));
+      const flat = lists.flat();
+      mergeLoadedQuestions(flat);
+      return flat.map(enrichMcqQuestion);
+    } finally {
+      setIsLoadingAllBooks(false);
+    }
+  }, [preparedBankIndex, mergeLoadedQuestions]);
+
+  const totalBankQuestions = useMemo(
+    () => preparedBankIndex?.totalQuestions ?? (preparedQuestions.length + customQuestions.length),
+    [preparedBankIndex, preparedQuestions.length, customQuestions.length]
+  );
 
   const allQuestions = useMemo(() => {
     const seen = new Set<string>();
@@ -232,50 +272,100 @@ export default function App() {
   }, []);
 
   const handleStartAssignedTest = useCallback(
-    (asgn: AssignedMcqTest) => {
-      const pool = allQuestions.filter((q) => questionMatchesTrack(q, asgn.trackId));
-      if (pool.length === 0) return;
-      const qs = pool.slice(0, Math.min(asgn.questionCount, pool.length));
-      setActiveResult(null);
-      setActiveTest({
-        examId: asgn.trackId,
-        examName: asgn.title,
-        categoryId: qs[0].categoryId,
-        categoryName: asgn.bookTitle,
-        branch: asgn.targetDepartment === 'ALL' ? 'Assigned Test' : asgn.targetDepartment,
-        mode: asgn.mode,
-        durationMinutes: asgn.durationMinutes,
-        markingScheme: { correctMarks: 4, wrongPenalty: 1, label: '+4 / -1' },
-        questions: qs,
-        assignmentId: asgn.id,
-      });
-      setActiveTab('test');
+    async (asgn: AssignedMcqTest) => {
+      const book = preparedBankIndex?.books.find((b) => b.subjectId === asgn.bookSubjectId);
+      setLoadingTestLabel(`Loading ${asgn.title}…`);
+      try {
+        let pool = allQuestions.filter((q) => questionMatchesTrack(q, asgn.trackId));
+        if (pool.length < asgn.questionCount && book) {
+          const matchingUnitTracks = preparedTracks.filter(
+            (t) =>
+              t.subjectId === book.subjectId &&
+              (!asgn.chapterCode || t.unitSlug === asgn.chapterCode.replace(/^UNIT_/i, ''))
+          );
+          if (asgn.questionCount <= 20 && matchingUnitTracks.length > 0) {
+            const loadedSet = await loadTestSetPayload(
+              book,
+              matchingUnitTracks[0],
+              preparedBankIndex?.updatedAt
+            );
+            mergeLoadedQuestions(loadedSet);
+            pool = loadedSet.map(enrichMcqQuestion);
+          } else {
+            const fullBook = await loadBookQuestions(book, preparedBankIndex?.updatedAt);
+            mergeLoadedQuestions(fullBook);
+            pool = fullBook
+              .map(enrichMcqQuestion)
+              .filter((q) => questionMatchesTrack(q, asgn.trackId));
+          }
+        }
+        if (pool.length === 0) return;
+        const qs = pool.slice(0, Math.min(asgn.questionCount, pool.length));
+        setActiveResult(null);
+        setActiveTest({
+          examId: asgn.trackId,
+          examName: asgn.title,
+          categoryId: qs[0].categoryId,
+          categoryName: asgn.bookTitle,
+          branch: asgn.targetDepartment === 'ALL' ? 'Assigned Test' : asgn.targetDepartment,
+          mode: asgn.mode,
+          durationMinutes: asgn.durationMinutes,
+          markingScheme: { correctMarks: 4, wrongPenalty: 1, label: '+4 / -1' },
+          questions: qs,
+          assignmentId: asgn.id,
+        });
+        setActiveTab('test');
+      } finally {
+        setLoadingTestLabel(null);
+      }
     },
-    [allQuestions]
+    [allQuestions, preparedBankIndex, preparedTracks, mergeLoadedQuestions]
   );
 
   const handleStartPreparedBook = useCallback(
-    (book: BankBookSummary, mode: TestMode) => {
+    async (book: BankBookSummary, mode: TestMode) => {
       const fullTrackId = `ct-bank-${book.subjectId}-full`;
-      const pool = allQuestions.filter((q) => questionMatchesTrack(q, fullTrackId));
-      if (pool.length === 0) return;
-      const qs = mode === 'exam' ? [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(20, pool.length)) : pool;
-      setActiveResult(null);
-      setActiveTest({
-        examId: fullTrackId,
-        examName: mode === 'exam' ? `${book.title} — 20-MCQ Mock` : book.title,
-        categoryId: book.categoryId,
-        categoryName:
-          EXAM_CATEGORIES.find((c) => c.id === book.categoryId)?.name ?? book.subject,
-        branch: book.branch,
-        mode,
-        durationMinutes: Math.max(10, Math.ceil(qs.length * 1.0)),
-        markingScheme: book.markingScheme,
-        questions: qs,
-      });
-      setActiveTab('test');
+      setLoadingTestLabel(`Loading ${book.title}…`);
+      try {
+        let qs: McqQuestion[] = [];
+        if (mode === 'exam') {
+          const bookTracks = preparedTracks.filter((t) => t.subjectId === book.subjectId);
+          if (bookTracks.length > 0) {
+            const pick = bookTracks[Math.floor(Math.random() * bookTracks.length)];
+            const loaded = await loadTestSetPayload(book, pick, preparedBankIndex?.updatedAt);
+            mergeLoadedQuestions(loaded);
+            qs = loaded.map(enrichMcqQuestion);
+          }
+        }
+        if (qs.length === 0) {
+          const full = await loadBookQuestions(book, preparedBankIndex?.updatedAt);
+          mergeLoadedQuestions(full);
+          const enriched = full.map(enrichMcqQuestion);
+          qs =
+            mode === 'exam'
+              ? [...enriched].sort(() => Math.random() - 0.5).slice(0, Math.min(20, enriched.length))
+              : enriched;
+        }
+        if (qs.length === 0) return;
+        setActiveResult(null);
+        setActiveTest({
+          examId: fullTrackId,
+          examName: mode === 'exam' ? `${book.title} — 20-MCQ Mock` : book.title,
+          categoryId: book.categoryId,
+          categoryName:
+            EXAM_CATEGORIES.find((c) => c.id === book.categoryId)?.name ?? book.subject,
+          branch: book.branch,
+          mode,
+          durationMinutes: Math.max(10, Math.ceil(qs.length * 1.0)),
+          markingScheme: book.markingScheme,
+          questions: qs,
+        });
+        setActiveTab('test');
+      } finally {
+        setLoadingTestLabel(null);
+      }
     },
-    [allQuestions]
+    [preparedTracks, preparedBankIndex, mergeLoadedQuestions]
   );
 
   const handleBrowseBookInCatalog = useCallback((book: BankBookSummary) => {
@@ -285,55 +375,75 @@ export default function App() {
   }, []);
 
   const handleStartExamTrack = useCallback(
-    (track: ExamTrack, mode: TestMode) => {
+    async (track: ExamTrack, mode: TestMode) => {
       const cat = EXAM_CATEGORIES.find((c) => c.id === track.categoryId);
-      const qs =
-        track.id === 'imported-open-pack'
-          ? customQuestions.map(enrichMcqQuestion)
-          : allQuestions.filter((q) => questionMatchesTrack(q, track));
-      if (qs.length === 0) return;
+      setLoadingTestLabel(`Loading ${track.unitName || track.name}…`);
+      try {
+        let qs: McqQuestion[] = [];
+        if (track.id === 'imported-open-pack') {
+          qs = customQuestions.map(enrichMcqQuestion);
+        } else {
+          const book = preparedBankIndex?.books.find((b) => b.subjectId === track.subjectId);
+          if (book) {
+            const loaded = await loadTestSetPayload(book, track, preparedBankIndex?.updatedAt);
+            mergeLoadedQuestions(loaded);
+            qs = loaded.map(enrichMcqQuestion);
+          } else {
+            qs = allQuestions.filter((q) => questionMatchesTrack(q, track));
+          }
+        }
+        if (qs.length === 0) return;
 
-      setActiveResult(null);
-      setActiveTest({
-        examId: track.id,
-        examName: track.name,
-        categoryId: track.categoryId,
-        categoryName: cat?.name ?? track.branch,
-        branch: track.branch,
-        mode,
-        durationMinutes: track.durationMinutes,
-        markingScheme: track.markingScheme,
-        questions: qs,
-      });
-      setActiveTab('test');
+        setActiveResult(null);
+        setActiveTest({
+          examId: track.id,
+          examName: track.name,
+          categoryId: track.categoryId,
+          categoryName: cat?.name ?? track.branch,
+          branch: track.branch,
+          mode,
+          durationMinutes: track.durationMinutes,
+          markingScheme: track.markingScheme,
+          questions: qs,
+        });
+        setActiveTab('test');
+      } finally {
+        setLoadingTestLabel(null);
+      }
     },
-    [allQuestions, customQuestions]
+    [allQuestions, customQuestions, preparedBankIndex, mergeLoadedQuestions]
   );
 
   const handleStartCategoryPractice = useCallback(
-    (category: ExamCategory, mode: TestMode) => {
-      const qs = allQuestions.filter((q) => q.categoryId === category.id);
-      if (qs.length === 0) return;
-      const defaultTrack = allTracks.find((t) => t.categoryId === category.id);
-      setActiveResult(null);
-      setActiveTest({
-        examId: `stream-${category.id}`,
-        examName: category.name,
-        categoryId: category.id,
-        categoryName: category.name,
-        branch: category.tagline,
-        mode,
-        durationMinutes: Math.max(15, Math.ceil(qs.length * 1.1)),
-        markingScheme: defaultTrack?.markingScheme ?? {
-          correctMarks: 4,
-          wrongPenalty: 1,
-          label: '+4 / -1',
-        },
-        questions: qs,
-      });
-      setActiveTab('test');
+    async (category: ExamCategory, mode: TestMode) => {
+      setLoadingTestLabel(`Loading ${category.name}…`);
+      try {
+        const pool = await ensureAllBooksLoaded();
+        const qs = pool.filter((q) => q.categoryId === category.id);
+        if (qs.length === 0) return;
+        const defaultTrack = allTracks.find((t) => t.categoryId === category.id);
+        setActiveResult(null);
+        setActiveTest({
+          examId: `stream-${category.id}`,
+          examName: category.name,
+          categoryId: category.id,
+          categoryName: category.name,
+          branch: category.tagline,
+          mode,
+          durationMinutes: Math.max(15, Math.ceil(qs.length * 1.1)),
+          markingScheme: defaultTrack?.markingScheme ?? {
+            correctMarks: 4,
+            wrongPenalty: 1,
+            label: '+4 / -1',
+          },
+          questions: qs,
+        });
+        setActiveTab('test');
+      } finally {
+        setLoadingTestLabel(null);
+      }
     },
-    [allQuestions, allTracks]
+    [ensureAllBooksLoaded, allTracks]
   );
 
   const handleStartCustomFilteredTest = useCallback(
@@ -357,80 +467,98 @@ export default function App() {
     []
   );
 
-  const handleStartQuickMixedTest = useCallback(() => {
+  const handleOpenQBankBuilder = useCallback(() => {
+    setQbankBuilderOpen(true);
+    void ensureAllBooksLoaded();
+  }, [ensureAllBooksLoaded]);
+
+  const handleStartQuickMixedTest = useCallback(async () => {
     if (activeTest && activeTab !== 'test') {
       setActiveTab('test');
       return;
     }
-    if (allQuestions.length === 0) return;
+    const books = preparedBankIndex?.books ?? [];
+    if (books.length === 0 && allQuestions.length === 0) return;
 
-    const byChapter = new Map<string, McqQuestion[]>();
-    for (const q of allQuestions) {
-      const list = byChapter.get(q.examId) ?? [];
-      list.push(q);
-      byChapter.set(q.examId, list);
-    }
-
-    const picked: McqQuestion[] = [];
-    const seen = new Set<string>();
-    const targetCount = Math.min(15, allQuestions.length);
-    const buckets = Array.from(byChapter.values());
-    let round = 0;
-
-    while (picked.length < targetCount) {
-      let addedInRound = false;
-      for (const bucket of buckets) {
-        if (picked.length >= targetCount) break;
-        const candidate = bucket[round];
-        if (candidate && !seen.has(candidate.id)) {
-          picked.push(candidate);
-          seen.add(candidate.id);
-          addedInRound = true;
+    setLoadingTestLabel('Preparing Quick Mock Test…');
+    try {
+      let pool: McqQuestion[] = [];
+      if (books.length > 0) {
+        const chosenBooks = [...books].sort(() => Math.random() - 0.5).slice(0, 2);
+        const pickedTracks: Array<{ book: BankBookSummary; track: ExamTrack }> = [];
+        for (const book of chosenBooks) {
+          const bTracks = preparedTracks.filter((t) => t.subjectId === book.subjectId);
+          if (bTracks.length > 0) {
+            pickedTracks.push({
+              book,
+              track: bTracks[Math.floor(Math.random() * bTracks.length)],
+            });
+          }
         }
+        const loadedLists = await Promise.all(
+          pickedTracks.map(({ book, track }) =>
+            loadTestSetPayload(book, track, preparedBankIndex?.updatedAt)
+          )
+        );
+        const flat = loadedLists.flat();
+        mergeLoadedQuestions(flat);
+        pool = flat.map(enrichMcqQuestion);
+      } else {
+        pool = allQuestions;
       }
-      if (!addedInRound) break;
-      round += 1;
-    }
 
-    if (picked.length === 0) return;
-    const subjects = Array.from(new Set(picked.map((q) => q.subject)));
+      if (pool.length === 0) return;
+      const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(20, pool.length));
+      const subjects = Array.from(new Set(picked.map((q) => q.subject)));
 
-    setActiveResult(null);
-    setActiveTest({
-      examId: 'quick-mock-test',
-      examName: 'Quick Mock Test',
-      categoryId: picked[0].categoryId,
-      categoryName: subjects.join(' · '),
-      branch: subjects.join(' · '),
-      mode: 'exam',
-      durationMinutes: Math.max(10, Math.ceil(picked.length * 1.0)),
-      markingScheme: { correctMarks: 4, wrongPenalty: 1, label: '+4 / -1' },
-      questions: picked,
-    });
-    setActiveTab('test');
-  }, [activeTest, activeTab, allQuestions]);
-
-  const handlePracticeMistakes = useCallback(
-    (missedQuestionIds: string[]) => {
-      const qs = missedQuestionIds
-        .map((id) => allQuestions.find((q) => q.id === id))
-        .filter((q): q is McqQuestion => Boolean(q));
-      if (qs.length === 0) return;
       setActiveResult(null);
       setActiveTest({
-        examId: 'remedial-mistakes',
-        examName: 'Mistake Revision Practice',
-        categoryId: qs[0].categoryId,
-        categoryName: 'Mistake Revision',
-        branch: 'Previously Missed Questions',
-        mode: 'practice',
-        durationMinutes: Math.max(5, Math.ceil(qs.length * 1.2)),
-        markingScheme: { correctMarks: 4, wrongPenalty: 0, label: '+4 / 0' },
-        questions: qs,
+        examId: 'quick-mock-test',
+        examName: 'Quick Mock Test',
+        categoryId: picked[0].categoryId,
+        categoryName: subjects.join(' · '),
+        branch: subjects.join(' · '),
+        mode: 'exam',
+        durationMinutes: Math.max(10, Math.ceil(picked.length * 1.0)),
+        markingScheme: { correctMarks: 4, wrongPenalty: 1, label: '+4 / -1' },
+        questions: picked,
       });
       setActiveTab('test');
+    } finally {
+      setLoadingTestLabel(null);
+    }
+  }, [activeTest, activeTab, allQuestions, preparedBankIndex, preparedTracks, mergeLoadedQuestions]);
+
+  const handlePracticeMistakes = useCallback(
+    async (missedQuestionIds: string[]) => {
+      setLoadingTestLabel('Loading mistake revision set…');
+      try {
+        let pool = allQuestions;
+        if (missedQuestionIds.some((id) => !pool.some((q) => q.id === id))) {
+          pool = await ensureAllBooksLoaded();
+        }
+        const qs = missedQuestionIds
+          .map((id) => pool.find((q) => q.id === id))
+          .filter((q): q is McqQuestion => Boolean(q));
+        if (qs.length === 0) return;
+        setActiveResult(null);
+        setActiveTest({
+          examId: 'remedial-mistakes',
+          examName: 'Mistake Revision Practice',
+          categoryId: qs[0].categoryId,
+          categoryName: 'Mistake Revision',
+          branch: 'Previously Missed Questions',
+          mode: 'practice',
+          durationMinutes: Math.max(5, Math.ceil(qs.length * 1.2)),
+          markingScheme: { correctMarks: 4, wrongPenalty: 0, label: '+4 / 0' },
+          questions: qs,
+        });
+        setActiveTab('test');
+      } finally {
+        setLoadingTestLabel(null);
+      }
     },
-    [allQuestions]
+    [allQuestions, ensureAllBooksLoaded]
   );
 
   const handleSubmitTest = useCallback(
@@ -473,26 +601,49 @@ export default function App() {
     [activeTest, activeUser]
   );
 
-  const handleRetryFromResult = useCallback(() => {
+  const handleRetryFromResult = useCallback(async () => {
     if (!activeResult) return;
-    const qs = activeResult.questionIds
-      .map((id) => allQuestions.find((q) => q.id === id))
-      .filter((q): q is McqQuestion => Boolean(q));
-    if (qs.length === 0) return;
-    setActiveTest({
-      examId: activeResult.examId,
-      examName: activeResult.examName,
-      categoryId: activeResult.categoryId,
-      categoryName: activeResult.categoryName,
-      branch: activeResult.branch,
-      mode: activeResult.mode,
-      durationMinutes: Math.max(10, Math.ceil(qs.length * 1.1)),
-      markingScheme: activeResult.markingScheme,
-      questions: qs,
-      assignmentId: activeResult.assignmentId,
-    });
-    setActiveTab('test');
-  }, [activeResult, allQuestions]);
+    setLoadingTestLabel('Reloading test…');
+    try {
+      let pool = allQuestions;
+      if (activeResult.questionIds.some((id) => !pool.some((q) => q.id === id))) {
+        const matchedTrack = preparedTracks.find((t) => t.id === activeResult.examId);
+        const matchedBook = matchedTrack
+          ? preparedBankIndex?.books.find((b) => b.subjectId === matchedTrack.subjectId)
+          : undefined;
+        if (matchedTrack && matchedBook) {
+          const loaded = await loadTestSetPayload(
+            matchedBook,
+            matchedTrack,
+            preparedBankIndex?.updatedAt
+          );
+          mergeLoadedQuestions(loaded);
+          pool = loaded.map(enrichMcqQuestion);
+        } else {
+          pool = await ensureAllBooksLoaded();
+        }
+      }
+      const qs = activeResult.questionIds
+        .map((id) => pool.find((q) => q.id === id))
+        .filter((q): q is McqQuestion => Boolean(q));
+      if (qs.length === 0) return;
+      setActiveTest({
+        examId: activeResult.examId,
+        examName: activeResult.examName,
+        categoryId: activeResult.categoryId,
+        categoryName: activeResult.categoryName,
+        branch: activeResult.branch,
+        mode: activeResult.mode,
+        durationMinutes: Math.max(10, Math.ceil(qs.length * 1.1)),
+        markingScheme: activeResult.markingScheme,
+        questions: qs,
+        assignmentId: activeResult.assignmentId,
+      });
+      setActiveTab('test');
+    } finally {
+      setLoadingTestLabel(null);
+    }
+  }, [activeResult, allQuestions, preparedTracks, preparedBankIndex, mergeLoadedQuestions, ensureAllBooksLoaded]);
 
   const handleClearHistory = useCallback(() => {
     setAllAttempts(clearAttemptsForUser(activeUser?.id));
@@ -514,16 +665,25 @@ export default function App() {
         onOpenLogin={() => setLoginModalOpen(true)}
         onSignOut={handleSignOut}
         isTestActive={Boolean(activeTest)}
-        hasQuestions={allQuestions.length > 0}
+        hasQuestions={totalBankQuestions > 0}
         darkMode={darkMode}
         onToggleTheme={() => setDarkMode((d) => !d)}
       />
 
+      {loadingTestLabel && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-[#167C73] text-white text-xs font-semibold shadow-lg"
+        >
+          {loadingTestLabel}
+        </div>
+      )}
+
       <div className="flex-1">
         {activeTab === 'home' && (
           <HomeView
-            totalQuestions={allQuestions.length}
-            allQuestions={allQuestions}
+            totalQuestions={totalBankQuestions}
             completedAttemptsCount={userAttempts.length}
             isLoadingBank={isLoadingBank}
             activeUser={activeUser}
@@ -532,7 +692,7 @@ export default function App() {
             preparedBankIndex={preparedBankIndex}
             onStartAssignedTest={handleStartAssignedTest}
             onNavigate={(tab) => setActiveTab(tab)}
-            onOpenQBankBuilder={() => setQbankBuilderOpen(true)}
+            onOpenQBankBuilder={handleOpenQBankBuilder}
             onStartQuickMixedTest={handleStartQuickMixedTest}
             onOpenSubject={handleBrowseBookInCatalog}
           />
@@ -558,7 +718,7 @@ export default function App() {
             onStartPreparedBook={handleStartPreparedBook}
             onStartCategoryPractice={handleStartCategoryPractice}
             onStartCustomFilteredTest={handleStartCustomFilteredTest}
-            onOpenQBankBuilder={() => setQbankBuilderOpen(true)}
+            onOpenQBankBuilder={handleOpenQBankBuilder}
             onBackHome={() => {
               setSelectedCategoryId(null);
               setSelectedSubjectId(null);
@@ -613,7 +773,7 @@ export default function App() {
             onToggleBookmark={handleToggleBookmark}
             onClearHistory={handleClearHistory}
             onGoToCatalog={() => setActiveTab('catalog')}
-            onOpenQBankBuilder={() => setQbankBuilderOpen(true)}
+            onOpenQBankBuilder={handleOpenQBankBuilder}
           />
         )}
 
@@ -647,6 +807,7 @@ export default function App() {
         onClose={() => setQbankBuilderOpen(false)}
         categories={EXAM_CATEGORIES}
         allQuestions={allQuestions}
+        isLoadingBank={isLoadingAllBooks}
         attempts={userAttempts}
         bookmarkedIds={bookmarkedIds}
         onLaunchCustomTest={(title, branchLabel, qs, mode) => {

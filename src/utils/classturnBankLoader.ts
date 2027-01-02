@@ -205,10 +205,12 @@ export const MCQ_SET_SIZE = 20;
 export interface BankChapterSummary {
   chapterNo: number;
   chapterCode: string;
+  unitSlug?: string;
   unitName?: string;
   chapterTitle: string;
   questionCount: number;
   testSetCount?: number;
+  setCounts?: number[];
   svgCount?: number;
 }
 
@@ -230,6 +232,7 @@ export interface BankBookSummary {
   chapters: BankChapterSummary[];
   dataUrl: string;
   svgsUrl: string;
+  setsBaseUrl?: string;
 }
 
 export interface UnitTestSet {
@@ -414,6 +417,7 @@ export function buildTracksForBankBook(
   book: BankBookSummary,
   bookQuestions: McqQuestion[] = []
 ): ExamTrack[] {
+  const setsBase = book.setsBaseUrl || `./data/sets/${book.subjectId}`;
   const unitGroups = buildUnitTestSetsForBook(book, bookQuestions, MCQ_SET_SIZE);
   if (unitGroups.length > 0) {
     const tracks: ExamTrack[] = [];
@@ -430,9 +434,12 @@ export function buildTracksForBankBook(
           markingScheme: book.markingScheme,
           subjects: [book.subject],
           unitName: unit.unitName,
+          unitSlug: unit.unitSlug,
           subjectId: book.subjectId,
           setNumber: testSet.setNumber,
           totalSetsInUnit: testSet.totalSetsInUnit,
+          questionCount: testSet.questions.length,
+          setUrl: `${setsBase}/${unit.unitSlug}/t${testSet.setNumber}.json`,
           questionIds: testSet.questionIds,
         });
       }
@@ -440,14 +447,22 @@ export function buildTracksForBankBook(
     return tracks;
   }
 
-  // Metadata-only fallback when question list is not yet passed (e.g., unit summary)
+  // Metadata-only fast path (zero full-book download needed!)
   const tracks: ExamTrack[] = [];
   for (const ch of book.chapters.filter((c) => c.questionCount > 0)) {
     const unitName = cleanChapterTitle(ch.unitName || ch.chapterTitle, ch.chapterCode) || book.subject;
-    const unitSlug = slugifyUnitName(unitName);
-    const totalSets = Math.ceil(ch.questionCount / MCQ_SET_SIZE);
-    for (let s = 1; s <= totalSets; s += 1) {
-      const qCount = s < totalSets ? MCQ_SET_SIZE : ch.questionCount - (totalSets - 1) * MCQ_SET_SIZE;
+    const unitSlug = ch.unitSlug || slugifyUnitName(unitName);
+    const fallbackCount = Math.ceil(ch.questionCount / MCQ_SET_SIZE);
+    const counts: number[] =
+      Array.isArray(ch.setCounts) && ch.setCounts.length > 0
+        ? ch.setCounts
+        : Array.from({ length: fallbackCount }, (_v, i) =>
+            i < fallbackCount - 1 ? MCQ_SET_SIZE : ch.questionCount - (fallbackCount - 1) * MCQ_SET_SIZE
+          );
+    const totalSets = counts.length;
+    for (let i = 0; i < totalSets; i += 1) {
+      const s = i + 1;
+      const qCount = counts[i];
       tracks.push({
         id: `ct-set-${book.subjectId}-${unitSlug}-t${s}`,
         categoryId: book.categoryId,
@@ -459,9 +474,12 @@ export function buildTracksForBankBook(
         markingScheme: book.markingScheme,
         subjects: [book.subject],
         unitName,
+        unitSlug,
         subjectId: book.subjectId,
         setNumber: s,
         totalSetsInUnit: totalSets,
+        questionCount: qCount,
+        setUrl: `${setsBase}/${unitSlug}/t${s}.json`,
       });
     }
   }
@@ -590,49 +608,124 @@ export function normalizePublicBankQuestion(
   };
 }
 
-export async function loadClassturnPreparedBank(): Promise<LoadedClassturnBank> {
+const setCache = new Map<string, McqQuestion[]>();
+const bookCache = new Map<string, McqQuestion[]>();
+
+export async function loadClassturnBankIndex(): Promise<{
+  index: ClassturnBankIndex | null;
+  tracks: ExamTrack[];
+  error?: string;
+}> {
   const cacheBust = `?v=${Math.floor(Date.now() / 30000)}`;
   try {
     const idxResp = await fetch(`./data/classturn_bank_index.json${cacheBust}`, {
       cache: 'no-cache',
     });
     if (!idxResp.ok) {
-      return { index: null, questions: [], tracks: [] };
+      return { index: null, tracks: [] };
     }
     const index = (await idxResp.json()) as ClassturnBankIndex;
     if (!index || !Array.isArray(index.books) || index.books.length === 0) {
-      return { index: index ?? null, questions: [], tracks: [] };
+      return { index: index ?? null, tracks: [] };
     }
-
-    const allQuestions: McqQuestion[] = [];
-    const allTracks: ExamTrack[] = [];
-
+    const tracks: ExamTrack[] = [];
     for (const book of index.books) {
-      const [qResp, svgResp] = await Promise.all([
-        fetch(`${book.dataUrl}${cacheBust}`, { cache: 'no-cache' }),
-        fetch(`${book.svgsUrl}${cacheBust}`, { cache: 'no-cache' }),
-      ]);
-      if (!qResp.ok) continue;
-      const rawQuestions = (await qResp.json()) as RawPublicBankQuestion[];
-      const svgMap: Record<string, SvgLibraryEntry> = svgResp.ok
-        ? ((await svgResp.json()) as Record<string, SvgLibraryEntry>)
-        : {};
-
-      const bookQs: McqQuestion[] = [];
-      for (const raw of rawQuestions) {
-        bookQs.push(normalizePublicBankQuestion(raw, book, svgMap));
-      }
-      allQuestions.push(...bookQs);
-      allTracks.push(...buildTracksForBankBook(book, bookQs));
+      tracks.push(...buildTracksForBankBook(book));
     }
-
-    return { index, questions: allQuestions, tracks: allTracks };
+    return { index, tracks };
   } catch (err) {
     return {
       index: null,
-      questions: [],
       tracks: [],
-      error: err instanceof Error ? err.message : 'Unable to load question bank.',
+      error: err instanceof Error ? err.message : 'Unable to load question bank index.',
     };
   }
+}
+
+export async function loadBookQuestions(
+  book: BankBookSummary,
+  versionTag?: string
+): Promise<McqQuestion[]> {
+  const cacheKey = `${book.subjectId}:${versionTag || '1'}`;
+  const cached = bookCache.get(cacheKey);
+  if (cached) return cached;
+
+  const qs = versionTag ? `?v=${encodeURIComponent(versionTag)}` : '';
+  const [qResp, svgResp] = await Promise.all([
+    fetch(`${book.dataUrl}${qs}`),
+    fetch(`${book.svgsUrl}${qs}`),
+  ]);
+  if (!qResp.ok) return [];
+  const rawQuestions = (await qResp.json()) as RawPublicBankQuestion[];
+  const svgMap: Record<string, SvgLibraryEntry> = svgResp.ok
+    ? ((await svgResp.json()) as Record<string, SvgLibraryEntry>)
+    : {};
+  const normalized = rawQuestions.map((raw) => normalizePublicBankQuestion(raw, book, svgMap));
+  bookCache.set(cacheKey, normalized);
+  return normalized;
+}
+
+export async function loadTestSetPayload(
+  book: BankBookSummary,
+  track: ExamTrack,
+  versionTag?: string
+): Promise<McqQuestion[]> {
+  const cacheKey = `${track.id}:${versionTag || '1'}`;
+  const cached = setCache.get(cacheKey);
+  if (cached) return cached;
+
+  if (track.setUrl) {
+    const qs = versionTag ? `?v=${encodeURIComponent(versionTag)}` : '';
+    try {
+      const resp = await fetch(`${track.setUrl}${qs}`);
+      if (resp.ok) {
+        const payload = (await resp.json()) as {
+          questions?: RawPublicBankQuestion[];
+          svgs?: Record<string, SvgLibraryEntry>;
+        };
+        const rawQs = Array.isArray(payload.questions) ? payload.questions : [];
+        const svgMap = payload.svgs ?? {};
+        const normalized = rawQs.map((raw) => normalizePublicBankQuestion(raw, book, svgMap));
+        setCache.set(cacheKey, normalized);
+        return normalized;
+      }
+    } catch {
+      // fall through to book-level fallback
+    }
+  }
+
+  // Fallback only if tiny set file is unavailable
+  const bookQs = await loadBookQuestions(book, versionTag);
+  const matching = bookQs.filter((q) => {
+    if (track.questionIds && track.questionIds.length > 0) {
+      return track.questionIds.includes(q.id);
+    }
+    if (track.unitSlug) {
+      return q.examId === `ct-bank-${book.subjectId}-UNIT_${track.unitSlug}`;
+    }
+    return true;
+  });
+  if (track.setNumber && (!track.questionIds || track.questionIds.length === 0)) {
+    const start = (track.setNumber - 1) * MCQ_SET_SIZE;
+    const slice = matching.slice(start, start + MCQ_SET_SIZE);
+    setCache.set(cacheKey, slice);
+    return slice;
+  }
+  setCache.set(cacheKey, matching);
+  return matching;
+}
+
+export async function loadClassturnPreparedBank(): Promise<LoadedClassturnBank> {
+  const { index, tracks, error } = await loadClassturnBankIndex();
+  if (!index || index.books.length === 0) {
+    return { index, questions: [], tracks, error };
+  }
+  const allQuestions: McqQuestion[] = [];
+  const allTracks: ExamTrack[] = [];
+  for (const book of index.books) {
+    const bookQs = await loadBookQuestions(book, index.updatedAt);
+    allQuestions.push(...bookQs);
+    allTracks.push(...buildTracksForBankBook(book, bookQs));
+  }
+  return { index, questions: allQuestions, tracks: allTracks };
 }

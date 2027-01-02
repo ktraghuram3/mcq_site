@@ -26,6 +26,7 @@ interface CustomQBankBuilderModalProps {
   onClose: () => void;
   categories: ExamCategory[];
   allQuestions: McqQuestion[];
+  isLoadingBank?: boolean;
   attempts: TestAttemptResult[];
   bookmarkedIds: string[];
   onLaunchCustomTest: (
@@ -43,6 +44,7 @@ export function CustomQBankBuilderModal({
   onClose,
   categories,
   allQuestions,
+  isLoadingBank = false,
   attempts,
   bookmarkedIds,
   onLaunchCustomTest,
@@ -235,6 +237,12 @@ export function CustomQBankBuilderModal({
         </div>
 
         <div className="p-6 space-y-5 max-h-[72vh] overflow-y-auto">
+          {isLoadingBank && allQuestions.length === 0 ? (
+            <div className="py-12 text-center text-sm text-[#65676B]">
+              Loading full question bank for Custom Test…
+            </div>
+          ) : (
+            <>
           <div>
             <p className="text-xs font-bold text-[#1C1E21] mb-2">1. Question Status</p>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -479,6 +487,8 @@ export function CustomQBankBuilderModal({
               </div>
             </div>
           </div>
+            </>
+          )}
         </div>
 
         <div className="px-6 py-4 bg-[#F7F8FA] border-t border-[#E4E6EB] flex flex-wrap items-center justify-between gap-3">
