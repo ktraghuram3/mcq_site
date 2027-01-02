@@ -14,6 +14,7 @@ import { evaluateScientificExpression } from './scientificCalc';
 import {
   brandSvgCopyright,
   buildTracksForBankBook,
+  buildUnitTestSetsForBook,
   normalizePublicBankQuestion,
   questionMatchesTrack,
   stripBoilerplateCaption,
@@ -374,7 +375,13 @@ test('normalizePublicBankQuestion fixes matchPairs array, Hindi options object, 
   assert.equal(normalized.chapterTitle, 'Sexual Reproduction in Flowering Plants');
   assert.equal(normalized.pyq?.askedPreviously, false);
   assert.equal(questionMatchesTrack(normalized, 'ct-bank-SUB_SCH_C12_BIOLOGY-full'), true);
-  assert.equal(questionMatchesTrack(normalized, 'ct-bank-SUB_SCH_C12_BIOLOGY-CH01'), true);
+  assert.equal(
+    questionMatchesTrack(
+      normalized,
+      'ct-bank-SUB_SCH_C12_BIOLOGY-UNIT_sexual-reproduction-in-flowering-plants'
+    ),
+    true
+  );
 });
 
 test('campusAuth matches ERP dummy logins for students, faculty, and leadership', () => {
@@ -502,7 +509,7 @@ test('getQuestionPyqInfo never fabricates fake PYQ badges', () => {
   assert.equal(formatPyqLabel(getQuestionPyqInfo(verifiedPyq)), 'NEET UG 2024');
 });
 
-test('buildTracksForBankBook produces student-friendly text without internal jargon', () => {
+test('buildTracksForBankBook produces student-friendly 20-MCQ sets without internal jargon', () => {
   const tracks = buildTracksForBankBook({
     subjectId: 'SUB_SCH_C12_BIOLOGY',
     slug: 'ncert-class12-biology',
@@ -512,27 +519,80 @@ test('buildTracksForBankBook produces student-friendly text without internal jar
     subject: 'Biology',
     examTags: ['NEET UG'],
     markingScheme: { correctMarks: 4, wrongPenalty: 1, label: '+4 / -1' },
-    totalQuestions: 120,
-    totalChunksCompleted: 175,
-    totalChunksInBook: 175,
+    totalQuestions: 139,
+    totalUnits: 1,
+    totalTestSets: 7,
     totalUniqueSvgs: 36,
-    blindVerifiedCount: 120,
+    blindVerifiedCount: 139,
     chapters: [
       {
         chapterNo: 1,
-        chapterCode: 'CH01',
+        chapterCode: 'UNIT_sexual-reproduction-in-flowering-plants',
+        unitName: 'Sexual Reproduction in Flowering Plants',
         chapterTitle: 'CH01: Sexual Reproduction in Flowering Plants',
-        questionCount: 120,
+        questionCount: 139,
+        testSetCount: 7,
         svgCount: 12,
-        chunkCount: 20,
       },
     ],
     dataUrl: './data/books/bio.json',
     svgsUrl: './data/svgs/bio.json',
   });
 
+  assert.equal(tracks.length, 7);
   const combined = JSON.stringify(tracks).toLowerCase();
-  for (const banned of ['chunk', 'svg', 'blind-verified', 'copyright-free', 'json']) {
+  for (const banned of ['chunk', 'svg', 'blind-verified', 'copyright-free', 'json', 'overview(', 'jesc1']) {
     assert.equal(combined.includes(banned), false, `Found forbidden jargon "${banned}" in track metadata`);
   }
+});
+
+test('buildUnitTestSetsForBook splits units into exact 20-MCQ sets with remainder test and merges split parts', () => {
+  const makeQs = (count: number, unitName: string, chapterNo: number, prefix: string): McqQuestion[] =>
+    Array.from({ length: count }, (_, i) => ({
+      ...sampleQuestions[0],
+      id: `${prefix}_${i + 1}`,
+      unitName,
+      chapterTitle: unitName,
+      chapterNo,
+      examId: 'ct-bank-SUB_TEST-full',
+    }));
+
+  const book = {
+    subjectId: 'SUB_TEST',
+    slug: 'test-book',
+    title: 'Test Science Book',
+    categoryId: 'school-foundation' as const,
+    branch: 'Science',
+    subject: 'Science',
+    examTags: ['NCERT'],
+    markingScheme: { correctMarks: 4, wrongPenalty: 1, label: '+4 / -1' },
+    totalQuestions: 187,
+    chapters: [],
+    dataUrl: './data/books/test.json',
+    svgsUrl: './data/svgs/test.json',
+  };
+
+  const allQs = [
+    ...makeQs(8, 'Unit Introductions & Scientist Biographies', 0, 'intro'),
+    ...makeQs(139, 'Sexual Reproduction in Flowering Plants', 1, 'srfp'),
+    ...makeQs(20, 'Life Processes (Part 1)', 5, 'lp1'),
+    ...makeQs(20, 'Life Processes (Part 2)', 6, 'lp2'),
+  ];
+
+  const groups = buildUnitTestSetsForBook(book, allQs, 20);
+  assert.equal(groups.length, 3);
+
+  assert.equal(groups[0].unitName, 'Introduction & Scientist Biographies');
+  assert.deepEqual(groups[0].sets.map((s) => s.questions.length), [8]);
+
+  assert.equal(groups[1].unitName, 'Sexual Reproduction in Flowering Plants');
+  assert.deepEqual(groups[1].sets.map((s) => s.questions.length), [20, 20, 20, 20, 20, 20, 19]);
+
+  assert.equal(groups[2].unitName, 'Life Processes');
+  assert.deepEqual(groups[2].sets.map((s) => s.questions.length), [20, 20]);
+
+  const tracks = buildTracksForBankBook(book, allQs);
+  assert.equal(tracks.length, 10);
+  assert.equal(questionMatchesTrack(allQs[0], tracks[0]), true);
+  assert.equal(questionMatchesTrack(allQs[10], tracks[0]), false);
 });

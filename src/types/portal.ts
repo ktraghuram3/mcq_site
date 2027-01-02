@@ -197,6 +197,11 @@ export interface ExamTrack {
   durationMinutes: number;
   markingScheme: MarkingScheme;
   subjects: string[];
+  unitName?: string;
+  subjectId?: string;
+  setNumber?: number;
+  totalSetsInUnit?: number;
+  questionIds?: string[];
 }
 
 export interface McqQuestion {
@@ -230,9 +235,9 @@ export interface McqQuestion {
   license: string;
   blindVerified?: boolean;
   bookTitle?: string;
+  unitName?: string;
   chapterTitle?: string;
   chapterNo?: number;
-  chunkId?: string;
   diagramId?: string;
   schemaVersion?: string;
   verifiedEvidenceQuote?: string;

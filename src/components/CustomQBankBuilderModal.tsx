@@ -72,8 +72,7 @@ export function CustomQBankBuilderModal({
       if (existing) {
         existing.count += 1;
       } else {
-        const chPrefix = q.chapterNo && q.chapterNo > 0 ? `Ch ${q.chapterNo}` : 'Overview';
-        const label = q.chapterTitle ? `${chPrefix}: ${q.chapterTitle}` : chPrefix;
+        const label = q.unitName || q.chapterTitle || q.topic || 'General';
         map.set(key, { id: key, label: `${q.subject} · ${label}`, count: 1 });
       }
     }

@@ -3,19 +3,23 @@ import { ArrowRight, CheckCircle2, ClipboardList, ShieldCheck, SlidersHorizontal
 import type {
   AssignedMcqTest,
   CampusUserAccount,
+  McqQuestion,
   PortalTab,
   TestAttemptResult,
   TestMode,
 } from '../types/portal';
 import { isFacultyRole } from '../utils/campusAuth';
 import {
-  cleanChapterTitle,
+  buildUnitTestSetsForBook,
   type BankBookSummary,
   type ClassturnBankIndex,
+  type SubjectUnitGroup,
+  type UnitTestSet,
 } from '../utils/classturnBankLoader';
 
 interface HomeViewProps {
   totalQuestions: number;
+  allQuestions: McqQuestion[];
   completedAttemptsCount: number;
   isLoadingBank: boolean;
   activeUser: CampusUserAccount | null;
@@ -23,17 +27,24 @@ interface HomeViewProps {
   assignedTests: AssignedMcqTest[];
   preparedBankIndex: ClassturnBankIndex | null;
   onStartPreparedBook: (book: BankBookSummary, mode: TestMode) => void;
-  onStartPreparedChapter: (book: BankBookSummary, chapterCode: string, mode: TestMode) => void;
+  onStartUnitTestSet: (
+    book: BankBookSummary,
+    unit: SubjectUnitGroup,
+    testSet: UnitTestSet,
+    mode: TestMode
+  ) => void;
   onStartAssignedTest: (assignment: AssignedMcqTest) => void;
   onNavigate: (tab: PortalTab) => void;
   onOpenQBankBuilder: () => void;
   onStartQuickMixedTest: () => void;
+  onBrowseBookInCatalog: (book: BankBookSummary) => void;
 }
 
-const DEFAULT_VISIBLE_CHAPTERS = 6;
+const DEFAULT_VISIBLE_UNITS = 4;
 
 export function HomeView({
   totalQuestions,
+  allQuestions,
   completedAttemptsCount,
   isLoadingBank,
   activeUser,
@@ -41,24 +52,39 @@ export function HomeView({
   assignedTests,
   preparedBankIndex,
   onStartPreparedBook,
-  onStartPreparedChapter,
+  onStartUnitTestSet,
   onStartAssignedTest,
   onNavigate,
   onOpenQBankBuilder,
   onStartQuickMixedTest,
+  onBrowseBookInCatalog,
 }: HomeViewProps) {
   const [expandedBooks, setExpandedBooks] = useState<Record<string, boolean>>({});
+  const [bookModes, setBookModes] = useState<Record<string, TestMode>>({});
 
   const books = useMemo(() => preparedBankIndex?.books ?? [], [preparedBankIndex]);
 
-  const totalActiveChapters = useMemo(
-    () =>
-      books.reduce(
-        (sum, b) => sum + b.chapters.filter((ch) => ch.questionCount > 0).length,
-        0
-      ),
-    [books]
-  );
+  const unitGroupsBySubject = useMemo(() => {
+    const out: Record<string, SubjectUnitGroup[]> = {};
+    for (const book of books) {
+      const bookQs = allQuestions.filter((q) =>
+        q.examId.startsWith(`ct-bank-${book.subjectId}-`)
+      );
+      out[book.subjectId] = buildUnitTestSetsForBook(book, bookQs, 20);
+    }
+    return out;
+  }, [books, allQuestions]);
+
+  const { totalActiveUnits, totalTestSets } = useMemo(() => {
+    let units = 0;
+    let sets = 0;
+    for (const book of books) {
+      const list = unitGroupsBySubject[book.subjectId] ?? [];
+      units += list.length;
+      for (const u of list) sets += u.sets.length;
+    }
+    return { totalActiveUnits: units, totalTestSets: sets };
+  }, [books, unitGroupsBySubject]);
 
   const visibleAssignments = useMemo(() => {
     if (!activeUser || activeUser.role !== 'Student') return [];
@@ -82,7 +108,7 @@ export function HomeView({
             MCQ Practice &amp; Mock Tests
           </h1>
           <p className="text-sm text-[#65676B] mt-1">
-            Chapter-wise practice and timed mock tests with Hindi support and detailed solutions.
+            Subject and unit-wise 20-MCQ test sets with Hindi support and detailed solutions.
           </p>
           {books.length > 0 && (
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-[#1C1E21] tabular-nums">
@@ -91,7 +117,11 @@ export function HomeView({
               </span>
               <span className="text-[#CED0D4]" aria-hidden="true">·</span>
               <span>
-                {totalActiveChapters} Chapter{totalActiveChapters === 1 ? '' : 's'}
+                {totalActiveUnits} Unit{totalActiveUnits === 1 ? '' : 's'}
+              </span>
+              <span className="text-[#CED0D4]" aria-hidden="true">·</span>
+              <span>
+                {totalTestSets} Test Set{totalTestSets === 1 ? '' : 's'}
               </span>
               <span className="text-[#CED0D4]" aria-hidden="true">·</span>
               <span className="text-[#167C73]">{totalQuestions} Questions</span>
@@ -211,19 +241,21 @@ export function HomeView({
             No subjects are loaded right now
           </p>
           <p className="text-sm text-[#65676B]">
-            Please refresh the page in a moment to view available subjects and chapters.
+            Please refresh the page in a moment to view available subjects and unit tests.
           </p>
         </div>
       ) : (
-        <section aria-label="Available subjects and chapters">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <section aria-label="Available subjects, units, and 20-MCQ test sets">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {books.map((book) => {
-              const activeChapters = book.chapters.filter((ch) => ch.questionCount > 0);
+              const units = unitGroupsBySubject[book.subjectId] ?? [];
+              const bookSetsCount = units.reduce((sum, u) => sum + u.sets.length, 0);
               const isExpanded = Boolean(expandedBooks[book.subjectId]);
-              const visibleChapters = isExpanded
-                ? activeChapters
-                : activeChapters.slice(0, DEFAULT_VISIBLE_CHAPTERS);
-              const hiddenCount = Math.max(0, activeChapters.length - DEFAULT_VISIBLE_CHAPTERS);
+              const visibleUnits = isExpanded
+                ? units
+                : units.slice(0, DEFAULT_VISIBLE_UNITS);
+              const hiddenCount = Math.max(0, units.length - DEFAULT_VISIBLE_UNITS);
+              const selectedMode: TestMode = bookModes[book.subjectId] ?? 'practice';
 
               return (
                 <article
@@ -235,40 +267,89 @@ export function HomeView({
                       <span className="text-[11px] font-bold text-[#167C73] uppercase tracking-wide">
                         {book.subject}
                       </span>
-                      <span className="text-[11px] font-semibold text-[#65676B] tabular-nums">
-                        {book.markingScheme.label}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <div
+                          role="group"
+                          aria-label={`Test mode for ${book.title}`}
+                          className="inline-flex items-center p-0.5 rounded-lg bg-[#F0F2F5] border border-[#E4E6EB]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBookModes((prev) => ({ ...prev, [book.subjectId]: 'practice' }))
+                            }
+                            aria-pressed={selectedMode === 'practice'}
+                            className={`px-2 py-0.5 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
+                              selectedMode === 'practice'
+                                ? 'bg-[#167C73] text-white'
+                                : 'text-[#65676B] hover:text-[#1C1E21]'
+                            }`}
+                          >
+                            Practice
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setBookModes((prev) => ({ ...prev, [book.subjectId]: 'exam' }))
+                            }
+                            aria-pressed={selectedMode === 'exam'}
+                            className={`px-2 py-0.5 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
+                              selectedMode === 'exam'
+                                ? 'bg-[#167C73] text-white'
+                                : 'text-[#65676B] hover:text-[#1C1E21]'
+                            }`}
+                          >
+                            Timed Mock
+                          </button>
+                        </div>
+                        <span className="text-[11px] font-semibold text-[#65676B] tabular-nums">
+                          {book.markingScheme.label}
+                        </span>
+                      </div>
                     </div>
 
                     <h2 className="font-display font-bold text-xl text-[#1C1E21] mb-1">
                       {book.title}
                     </h2>
                     <p className="text-xs text-[#65676B] mb-4 tabular-nums">
-                      {book.totalQuestions} Questions · {activeChapters.length}{' '}
-                      {activeChapters.length === 1 ? 'Chapter' : 'Chapters'} · EN + हिन्दी
+                      {book.totalQuestions} Questions · {units.length}{' '}
+                      {units.length === 1 ? 'Unit' : 'Units'} · {bookSetsCount} Tests · EN + हिन्दी
                     </p>
 
-                    {activeChapters.length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {visibleChapters.map((ch) => {
-                          const title = cleanChapterTitle(ch.chapterTitle, ch.chapterCode);
-                          const label = ch.chapterNo > 0 ? `Ch ${ch.chapterNo}` : 'Overview';
-                          const fullTitle = title ? `${label}: ${title}` : label;
-                          return (
-                            <button
-                              key={ch.chapterCode}
-                              type="button"
-                              onClick={() =>
-                                onStartPreparedChapter(book, ch.chapterCode, 'practice')
-                              }
-                              title={`${fullTitle} — ${ch.questionCount} questions`}
-                              className="px-2.5 py-1 rounded-lg bg-[#F7F8FA] hover:bg-[#167C73] hover:text-white hover:border-[#167C73] border border-[#CED0D4] text-xs font-medium text-[#1C1E21] transition-colors tabular-nums"
-                            >
-                              <span>{label}</span>
-                              <span className="opacity-70 ml-1">({ch.questionCount})</span>
-                            </button>
-                          );
-                        })}
+                    {units.length > 0 && (
+                      <div className="space-y-2.5">
+                        {visibleUnits.map((unit) => (
+                          <div
+                            key={unit.unitSlug}
+                            className="rounded-xl border border-[#E4E6EB] bg-[#F7F8FA] p-3"
+                          >
+                            <div className="flex items-start justify-between gap-2 mb-2">
+                              <h3 className="text-xs sm:text-[13px] font-bold text-[#1C1E21] leading-snug">
+                                {unit.unitName}
+                              </h3>
+                              <span className="text-[11px] font-medium text-[#65676B] tabular-nums whitespace-nowrap shrink-0">
+                                {unit.totalQuestions} Qs · {unit.sets.length}{' '}
+                                {unit.sets.length === 1 ? 'Test' : 'Tests'}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {unit.sets.map((testSet) => (
+                                <button
+                                  key={testSet.id}
+                                  type="button"
+                                  onClick={() =>
+                                    onStartUnitTestSet(book, unit, testSet, selectedMode)
+                                  }
+                                  title={`${book.title} · ${unit.unitName} — ${testSet.label} (${selectedMode === 'exam' ? 'Timed Mock' : 'Practice'})`}
+                                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#167C73] hover:text-white hover:border-[#167C73] border border-[#CED0D4] text-xs font-medium text-[#1C1E21] transition-colors tabular-nums whitespace-nowrap"
+                                >
+                                  <span>Test {testSet.setNumber}</span>
+                                  <span className="opacity-70 ml-1">({testSet.questions.length})</span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
 
                         {hiddenCount > 0 && (
                           <button
@@ -276,7 +357,7 @@ export function HomeView({
                             onClick={() => toggleExpand(book.subjectId)}
                             className="px-2.5 py-1 rounded-lg text-xs font-semibold text-[#167C73] hover:bg-[#F0F2F5] transition-colors"
                           >
-                            {isExpanded ? 'Show less' : `+${hiddenCount} more`}
+                            {isExpanded ? 'Show fewer units' : `+${hiddenCount} more unit${hiddenCount === 1 ? '' : 's'}`}
                           </button>
                         )}
                       </div>
@@ -286,17 +367,17 @@ export function HomeView({
                   <div className="flex flex-wrap items-center gap-2.5 pt-4 border-t border-[#E4E6EB]">
                     <button
                       type="button"
-                      onClick={() => onStartPreparedBook(book, 'practice')}
+                      onClick={() => onBrowseBookInCatalog(book)}
                       className="flex-1 min-w-[140px] py-2.5 px-4 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] text-white text-xs font-semibold transition-colors whitespace-nowrap"
                     >
-                      Practice Mode
+                      Browse All Units &amp; Tests
                     </button>
                     <button
                       type="button"
                       onClick={() => onStartPreparedBook(book, 'exam')}
                       className="flex-1 min-w-[140px] py-2.5 px-4 rounded-lg border border-[#167C73] bg-white text-[#167C73] hover:bg-[#F0F2F5] text-xs font-semibold transition-colors whitespace-nowrap"
                     >
-                      Timed Mock Test
+                      Quick 20-MCQ Mock
                     </button>
                   </div>
                 </article>

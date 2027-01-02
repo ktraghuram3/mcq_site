@@ -568,11 +568,11 @@ export function TestRunnerView({
                     <span className="font-mono-tabular text-[#1C1E21]">
                       Time on Q: {formatTimer(currentQuestionSeconds)}
                     </span>
-                    {currentQuestion.chapterTitle && (
+                    {(currentQuestion.unitName || currentQuestion.chapterTitle) && (
                       <>
                         <span aria-hidden="true">·</span>
                         <span className="text-[#65676B]">
-                          {currentQuestion.chapterTitle}
+                          {currentQuestion.unitName || currentQuestion.chapterTitle}
                         </span>
                       </>
                     )}

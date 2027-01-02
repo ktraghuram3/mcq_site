@@ -158,7 +158,7 @@ export function FacultyMonitorView({
       ? undefined
       : selectedBook.chapters.find((c) => c.chapterCode === selChapter);
     const chLabel = ch
-      ? `Ch ${ch.chapterNo}: ${cleanChapterTitle(ch.chapterTitle, ch.chapterCode)}`
+      ? cleanChapterTitle(ch.unitName || ch.chapterTitle, ch.chapterCode)
       : '';
     const defaultTitle = isFull
       ? `${selectedBook.title} — Assessment`
@@ -466,7 +466,7 @@ export function FacultyMonitorView({
 
             <div>
               <label htmlFor="asgn-ch" className="block text-xs font-semibold text-[#1C1E21] mb-1">
-                Chapter
+                Unit
               </label>
               <select
                 id="asgn-ch"
@@ -474,12 +474,12 @@ export function FacultyMonitorView({
                 onChange={(e) => setSelChapter(e.target.value)}
                 className="w-full px-3 py-2 rounded-lg border border-[#CED0D4] bg-white text-sm text-[#1C1E21] focus:outline-none focus:border-[#167C73]"
               >
-                <option value="ALL">All Chapters</option>
+                <option value="ALL">All Units</option>
                 {(selectedBook?.chapters ?? [])
                   .filter((c) => c.questionCount > 0)
                   .map((c) => (
                     <option key={c.chapterCode} value={c.chapterCode}>
-                      Ch {c.chapterNo}: {cleanChapterTitle(c.chapterTitle, c.chapterCode)} ({c.questionCount} Qs)
+                      {cleanChapterTitle(c.unitName || c.chapterTitle, c.chapterCode)} ({c.questionCount} Qs)
                     </option>
                   ))}
               </select>

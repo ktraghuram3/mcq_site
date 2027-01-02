@@ -31,11 +31,12 @@ import {
 import { evaluateTestAttempt } from './utils/examEngine';
 import { enrichMcqQuestion } from './utils/bloomsTaxonomy';
 import {
-  cleanChapterTitle,
   loadClassturnPreparedBank,
   questionMatchesTrack,
   type BankBookSummary,
   type ClassturnBankIndex,
+  type SubjectUnitGroup,
+  type UnitTestSet,
 } from './utils/classturnBankLoader';
 import {
   clearAttemptsForUser,
@@ -257,18 +258,19 @@ export default function App() {
   const handleStartPreparedBook = useCallback(
     (book: BankBookSummary, mode: TestMode) => {
       const fullTrackId = `ct-bank-${book.subjectId}-full`;
-      const qs = allQuestions.filter((q) => questionMatchesTrack(q, fullTrackId));
-      if (qs.length === 0) return;
+      const pool = allQuestions.filter((q) => questionMatchesTrack(q, fullTrackId));
+      if (pool.length === 0) return;
+      const qs = mode === 'exam' ? [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(20, pool.length)) : pool;
       setActiveResult(null);
       setActiveTest({
         examId: fullTrackId,
-        examName: book.title,
+        examName: mode === 'exam' ? `${book.title} — 20-MCQ Mock` : book.title,
         categoryId: book.categoryId,
         categoryName:
           EXAM_CATEGORIES.find((c) => c.id === book.categoryId)?.name ?? book.subject,
         branch: book.branch,
         mode,
-        durationMinutes: Math.max(15, Math.ceil(qs.length * 1.0)),
+        durationMinutes: Math.max(10, Math.ceil(qs.length * 1.0)),
         markingScheme: book.markingScheme,
         questions: qs,
       });
@@ -277,31 +279,31 @@ export default function App() {
     [allQuestions]
   );
 
-  const handleStartPreparedChapter = useCallback(
-    (book: BankBookSummary, chapterCode: string, mode: TestMode) => {
-      const trackId = `ct-bank-${book.subjectId}-${chapterCode}`;
-      const qs = allQuestions.filter((q) => questionMatchesTrack(q, trackId));
-      if (qs.length === 0) return;
-      const ch = book.chapters.find((c) => c.chapterCode === chapterCode);
-      const chTitle = ch ? cleanChapterTitle(ch.chapterTitle, ch.chapterCode) : '';
-      const chLabel = ch && ch.chapterNo > 0 ? `Ch ${ch.chapterNo}` : 'Overview';
+  const handleStartUnitTestSet = useCallback(
+    (book: BankBookSummary, unit: SubjectUnitGroup, testSet: UnitTestSet, mode: TestMode) => {
+      if (testSet.questions.length === 0) return;
       setActiveResult(null);
       setActiveTest({
-        examId: trackId,
-        examName: chTitle ? `${book.title} · ${chLabel}: ${chTitle}` : `${book.title} · ${chLabel}`,
+        examId: testSet.id,
+        examName: `${book.title} · ${unit.unitName} — Test ${testSet.setNumber}`,
         categoryId: book.categoryId,
         categoryName:
           EXAM_CATEGORIES.find((c) => c.id === book.categoryId)?.name ?? book.subject,
-        branch: book.branch,
+        branch: unit.unitName,
         mode,
-        durationMinutes: Math.max(8, Math.ceil(qs.length * 1.1)),
+        durationMinutes: testSet.durationMinutes,
         markingScheme: book.markingScheme,
-        questions: qs,
+        questions: testSet.questions,
       });
       setActiveTab('test');
     },
-    [allQuestions]
+    []
   );
+
+  const handleBrowseBookInCatalog = useCallback((book: BankBookSummary) => {
+    setSelectedCategoryId(book.categoryId);
+    setActiveTab('catalog');
+  }, []);
 
   const handleStartExamTrack = useCallback(
     (track: ExamTrack, mode: TestMode) => {
@@ -309,7 +311,7 @@ export default function App() {
       const qs =
         track.id === 'imported-open-pack'
           ? customQuestions.map(enrichMcqQuestion)
-          : allQuestions.filter((q) => questionMatchesTrack(q, track.id));
+          : allQuestions.filter((q) => questionMatchesTrack(q, track));
       if (qs.length === 0) return;
 
       setActiveResult(null);
@@ -539,6 +541,7 @@ export default function App() {
         {activeTab === 'home' && (
           <HomeView
             totalQuestions={allQuestions.length}
+            allQuestions={allQuestions}
             completedAttemptsCount={userAttempts.length}
             isLoadingBank={isLoadingBank}
             activeUser={activeUser}
@@ -546,11 +549,12 @@ export default function App() {
             assignedTests={assignedTests}
             preparedBankIndex={preparedBankIndex}
             onStartPreparedBook={handleStartPreparedBook}
-            onStartPreparedChapter={handleStartPreparedChapter}
+            onStartUnitTestSet={handleStartUnitTestSet}
             onStartAssignedTest={handleStartAssignedTest}
             onNavigate={(tab) => setActiveTab(tab)}
             onOpenQBankBuilder={() => setQbankBuilderOpen(true)}
             onStartQuickMixedTest={handleStartQuickMixedTest}
+            onBrowseBookInCatalog={handleBrowseBookInCatalog}
           />
         )}
 

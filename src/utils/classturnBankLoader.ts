@@ -200,13 +200,16 @@ function normalizeBlooms(
   return { difficultyTier, bloomsLevel, difficulty };
 }
 
+export const MCQ_SET_SIZE = 20;
+
 export interface BankChapterSummary {
   chapterNo: number;
   chapterCode: string;
+  unitName?: string;
   chapterTitle: string;
   questionCount: number;
+  testSetCount?: number;
   svgCount?: number;
-  chunkCount?: number;
 }
 
 export interface BankBookSummary {
@@ -220,13 +223,35 @@ export interface BankBookSummary {
   examTags: string[];
   markingScheme: { correctMarks: number; wrongPenalty: number; label: string };
   totalQuestions: number;
-  totalChunksCompleted?: number;
-  totalChunksInBook?: number;
+  totalUnits?: number;
+  totalTestSets?: number;
   totalUniqueSvgs?: number;
   blindVerifiedCount?: number;
   chapters: BankChapterSummary[];
   dataUrl: string;
   svgsUrl: string;
+}
+
+export interface UnitTestSet {
+  id: string;
+  subjectId: string;
+  unitSlug: string;
+  unitName: string;
+  setNumber: number;
+  totalSetsInUnit: number;
+  label: string;
+  durationMinutes: number;
+  questionIds: string[];
+  questions: McqQuestion[];
+}
+
+export interface SubjectUnitGroup {
+  subjectId: string;
+  unitSlug: string;
+  unitName: string;
+  orderNo: number;
+  totalQuestions: number;
+  sets: UnitTestSet[];
 }
 
 export interface ClassturnBankIndex {
@@ -290,50 +315,155 @@ function resolveInlineSvg(
   };
 }
 
+export function slugifyUnitName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'unit';
+}
+
 export function cleanChapterTitle(chapterTitle: string, chapterCode: string): string {
-  return chapterTitle
-    .replace(new RegExp(`^${chapterCode}\\s*[:\\-–]\\s*`, 'i'), '')
+  const cleaned = chapterTitle
+    .replace(new RegExp(`^${chapterCode}\\s*[:\\-–—]\\s*`, 'i'), '')
+    .replace(/^CH\d+\s*[:\-–—]\s*/i, '')
+    .replace(/\s*\(Part\s*\d+\)\s*$/i, '')
     .trim();
-}
-
-export function questionMatchesTrack(q: McqQuestion, trackId: string): boolean {
-  if (trackId.startsWith('ct-bank-') && trackId.endsWith('-full')) {
-    const prefix = trackId.slice(0, -4);
-    return q.examId === trackId || q.examId.startsWith(prefix);
+  if (/^unit introductions\s*(?:&|and)\s*scientist biographies$/i.test(cleaned)) {
+    return 'Introduction & Scientist Biographies';
   }
-  return q.examId === trackId;
+  return cleaned;
 }
 
-export function buildTracksForBankBook(book: BankBookSummary): ExamTrack[] {
-  const activeChapters = book.chapters.filter((c) => c.questionCount > 0);
-  const tracks: ExamTrack[] = [
-    {
-      id: `ct-bank-${book.subjectId}-full`,
-      categoryId: book.categoryId,
-      name: book.title,
-      branch: book.branch,
-      code: book.subject,
-      description: `All ${book.totalQuestions} questions across ${activeChapters.length} chapter${activeChapters.length === 1 ? '' : 's'}`,
-      durationMinutes: Math.max(15, Math.ceil(book.totalQuestions * 1.0)),
-      markingScheme: book.markingScheme,
-      subjects: [book.subject],
-    },
-  ];
+export function questionMatchesTrack(
+  q: McqQuestion,
+  trackOrId: string | Pick<ExamTrack, 'id' | 'questionIds'>
+): boolean {
+  if (typeof trackOrId !== 'string') {
+    if (trackOrId.questionIds && trackOrId.questionIds.length > 0) {
+      return trackOrId.questionIds.includes(q.id);
+    }
+    return questionMatchesTrack(q, trackOrId.id);
+  }
+  if (trackOrId.startsWith('ct-bank-') && trackOrId.endsWith('-full')) {
+    const prefix = trackOrId.slice(0, -4);
+    return q.examId === trackOrId || q.examId.startsWith(prefix);
+  }
+  return q.examId === trackOrId;
+}
 
-  for (const ch of activeChapters) {
-    const cleanTitle = cleanChapterTitle(ch.chapterTitle, ch.chapterCode);
-    const chLabel = ch.chapterNo > 0 ? `Ch ${ch.chapterNo}` : 'Overview';
-    tracks.push({
-      id: `ct-bank-${book.subjectId}-${ch.chapterCode}`,
-      categoryId: book.categoryId,
-      name: cleanTitle ? `${book.title} · ${chLabel}: ${cleanTitle}` : `${book.title} · ${chLabel}`,
-      branch: book.branch,
-      code: chLabel,
-      description: `${ch.questionCount} question${ch.questionCount === 1 ? '' : 's'}`,
-      durationMinutes: Math.max(8, Math.ceil(ch.questionCount * 1.1)),
-      markingScheme: book.markingScheme,
-      subjects: [book.subject],
-    });
+export function buildUnitTestSetsForBook(
+  book: BankBookSummary,
+  bookQuestions: McqQuestion[],
+  setSize: number = MCQ_SET_SIZE
+): SubjectUnitGroup[] {
+  const safeSize = Math.max(1, Math.floor(setSize));
+  const grouped = new Map<
+    string,
+    { unitName: string; unitSlug: string; orderNo: number; questions: McqQuestion[] }
+  >();
+
+  for (const q of bookQuestions) {
+    const chCode = `CH${String(q.chapterNo ?? 0).padStart(2, '0')}`;
+    const unitName = cleanChapterTitle(q.unitName || q.chapterTitle || book.subject, chCode) || book.subject;
+    const unitSlug = slugifyUnitName(unitName);
+    const orderNo = typeof q.chapterNo === 'number' ? q.chapterNo : 999;
+    const existing = grouped.get(unitSlug);
+    if (existing) {
+      existing.questions.push(q);
+      if (orderNo < existing.orderNo) existing.orderNo = orderNo;
+    } else {
+      grouped.set(unitSlug, { unitName, unitSlug, orderNo, questions: [q] });
+    }
+  }
+
+  const orderedGroups = Array.from(grouped.values()).sort((a, b) =>
+    a.orderNo !== b.orderNo ? a.orderNo - b.orderNo : a.unitName.localeCompare(b.unitName)
+  );
+
+  return orderedGroups.map((g) => {
+    const totalSets = Math.ceil(g.questions.length / safeSize);
+    const sets: UnitTestSet[] = [];
+    for (let i = 0; i < totalSets; i += 1) {
+      const slice = g.questions.slice(i * safeSize, (i + 1) * safeSize);
+      const setNo = i + 1;
+      sets.push({
+        id: `ct-set-${book.subjectId}-${g.unitSlug}-t${setNo}`,
+        subjectId: book.subjectId,
+        unitSlug: g.unitSlug,
+        unitName: g.unitName,
+        setNumber: setNo,
+        totalSetsInUnit: totalSets,
+        label: `Test ${setNo} (${slice.length} Q${slice.length === 1 ? '' : 's'})`,
+        durationMinutes: Math.max(8, Math.ceil(slice.length * 1.0)),
+        questionIds: slice.map((item) => item.id),
+        questions: slice,
+      });
+    }
+    return {
+      subjectId: book.subjectId,
+      unitSlug: g.unitSlug,
+      unitName: g.unitName,
+      orderNo: g.orderNo,
+      totalQuestions: g.questions.length,
+      sets,
+    };
+  });
+}
+
+export function buildTracksForBankBook(
+  book: BankBookSummary,
+  bookQuestions: McqQuestion[] = []
+): ExamTrack[] {
+  const unitGroups = buildUnitTestSetsForBook(book, bookQuestions, MCQ_SET_SIZE);
+  if (unitGroups.length > 0) {
+    const tracks: ExamTrack[] = [];
+    for (const unit of unitGroups) {
+      for (const testSet of unit.sets) {
+        tracks.push({
+          id: testSet.id,
+          categoryId: book.categoryId,
+          name: `${book.title} · ${unit.unitName} — Test ${testSet.setNumber}`,
+          branch: book.branch,
+          code: unit.unitName,
+          description: `${testSet.questions.length} Question${testSet.questions.length === 1 ? '' : 's'} · Set ${testSet.setNumber} of ${testSet.totalSetsInUnit}`,
+          durationMinutes: testSet.durationMinutes,
+          markingScheme: book.markingScheme,
+          subjects: [book.subject],
+          unitName: unit.unitName,
+          subjectId: book.subjectId,
+          setNumber: testSet.setNumber,
+          totalSetsInUnit: testSet.totalSetsInUnit,
+          questionIds: testSet.questionIds,
+        });
+      }
+    }
+    return tracks;
+  }
+
+  // Metadata-only fallback when question list is not yet passed (e.g., unit summary)
+  const tracks: ExamTrack[] = [];
+  for (const ch of book.chapters.filter((c) => c.questionCount > 0)) {
+    const unitName = cleanChapterTitle(ch.unitName || ch.chapterTitle, ch.chapterCode) || book.subject;
+    const unitSlug = slugifyUnitName(unitName);
+    const totalSets = Math.ceil(ch.questionCount / MCQ_SET_SIZE);
+    for (let s = 1; s <= totalSets; s += 1) {
+      const qCount = s < totalSets ? MCQ_SET_SIZE : ch.questionCount - (totalSets - 1) * MCQ_SET_SIZE;
+      tracks.push({
+        id: `ct-set-${book.subjectId}-${unitSlug}-t${s}`,
+        categoryId: book.categoryId,
+        name: `${book.title} · ${unitName} — Test ${s}`,
+        branch: book.branch,
+        code: unitName,
+        description: `${qCount} Question${qCount === 1 ? '' : 's'} · Set ${s} of ${totalSets}`,
+        durationMinutes: Math.max(8, Math.ceil(qCount * 1.0)),
+        markingScheme: book.markingScheme,
+        subjects: [book.subject],
+        unitName,
+        subjectId: book.subjectId,
+        setNumber: s,
+        totalSetsInUnit: totalSets,
+      });
+    }
   }
   return tracks;
 }
@@ -415,14 +545,15 @@ export function normalizePublicBankQuestion(
   if (cleanAR?.assertion && cleanAR?.reason) {
     cleanQuestion = stripAssertionReasonFromStem(cleanQuestion);
   }
-  const cleanChapterTitleVal = raw.chapterTitle
-    ? cleanChapterTitle(stripInlineHtml(raw.chapterTitle), chCode)
+  const cleanChapterTitleVal = raw.unitName || raw.chapterTitle
+    ? cleanChapterTitle(stripInlineHtml(raw.unitName || raw.chapterTitle || ''), chCode)
     : undefined;
+  const unitSlug = cleanChapterTitleVal ? slugifyUnitName(cleanChapterTitleVal) : chCode.toLowerCase();
 
   return {
     id: raw.id,
     categoryId: raw.categoryId || book.categoryId,
-    examId: `ct-bank-${book.subjectId}-${chCode}`,
+    examId: `ct-bank-${book.subjectId}-UNIT_${unitSlug}`,
     examName: raw.examName || book.title,
     branch: raw.branch || book.branch,
     subject: raw.subject || book.subject,
@@ -452,6 +583,7 @@ export function normalizePublicBankQuestion(
     sourceAttribution: raw.sourceAttribution || book.title,
     license: raw.license || '',
     bookTitle: raw.bookTitle || book.title,
+    unitName: cleanChapterTitleVal,
     chapterTitle: cleanChapterTitleVal,
     chapterNo: raw.chapterNo,
     tags: raw.tags,
@@ -486,11 +618,12 @@ export async function loadClassturnPreparedBank(): Promise<LoadedClassturnBank> 
         ? ((await svgResp.json()) as Record<string, SvgLibraryEntry>)
         : {};
 
+      const bookQs: McqQuestion[] = [];
       for (const raw of rawQuestions) {
-        allQuestions.push(normalizePublicBankQuestion(raw, book, svgMap));
+        bookQs.push(normalizePublicBankQuestion(raw, book, svgMap));
       }
-
-      allTracks.push(...buildTracksForBankBook(book));
+      allQuestions.push(...bookQs);
+      allTracks.push(...buildTracksForBankBook(book, bookQs));
     }
 
     return { index, questions: allQuestions, tracks: allTracks };

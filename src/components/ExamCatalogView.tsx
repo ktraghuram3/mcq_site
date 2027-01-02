@@ -146,12 +146,13 @@ export function ExamCatalogView({
   const matchingTracks = useMemo(() => {
     return tracks.filter((track) => {
       if (selectedCategoryId && track.categoryId !== selectedCategoryId) return false;
-      const trackQuestions = filteredPoolQuestions.filter((q) => questionMatchesTrack(q, track.id));
+      const trackQuestions = filteredPoolQuestions.filter((q) => questionMatchesTrack(q, track));
       if (hasActiveAcademicFilter && trackQuestions.length === 0) return false;
       if (!normalizedQuery) return true;
-      const allTrackQs = questions.filter((q) => questionMatchesTrack(q, track.id));
+      const allTrackQs = questions.filter((q) => questionMatchesTrack(q, track));
       const text = [
         track.name,
+        track.unitName ?? '',
         track.branch,
         track.code,
         track.description,
@@ -163,6 +164,22 @@ export function ExamCatalogView({
       return text.includes(normalizedQuery);
     });
   }, [tracks, selectedCategoryId, normalizedQuery, questions, filteredPoolQuestions, hasActiveAcademicFilter]);
+
+  const groupedMatchingTracks = useMemo(() => {
+    const groups = new Map<string, { subject: string; unitName: string; tracks: ExamTrack[] }>();
+    for (const track of matchingTracks) {
+      const subjectLabel = track.subjects[0] || track.branch;
+      const unitLabel = track.unitName || track.code;
+      const key = `${track.subjectId || subjectLabel}::${unitLabel}`;
+      const existing = groups.get(key);
+      if (existing) {
+        existing.tracks.push(track);
+      } else {
+        groups.set(key, { subject: subjectLabel, unitName: unitLabel, tracks: [track] });
+      }
+    }
+    return Array.from(groups.values());
+  }, [matchingTracks]);
 
   const countQuestionsForCategory = (catId: ExamCategoryId) =>
     filteredPoolQuestions.filter((q) => q.categoryId === catId).length;
@@ -464,7 +481,7 @@ export function ExamCatalogView({
                         onClick={() => onSelectCategory(cat.id)}
                         className="flex-1 py-2.5 px-4 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                       >
-                        <span>View Chapters</span>
+                        <span>View Units &amp; Tests</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                       <button
@@ -529,7 +546,7 @@ export function ExamCatalogView({
                 No sets matched your filters
               </p>
               <p className="text-sm text-[#65676B] mb-5">
-                Reset filters to view all available subjects and chapters.
+                Reset filters to view all available subjects, units, and 20-MCQ test sets.
               </p>
               <button
                 type="button"
@@ -546,82 +563,94 @@ export function ExamCatalogView({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {matchingTracks.map((track) => {
-                const trackFilteredQs = filteredPoolQuestions.filter((q) =>
-                  questionMatchesTrack(q, track.id)
+            <div className="space-y-5">
+              {groupedMatchingTracks.map((group) => {
+                const groupQuestionsCount = group.tracks.reduce(
+                  (sum, tr) =>
+                    sum + filteredPoolQuestions.filter((q) => questionMatchesTrack(q, tr)).length,
+                  0
                 );
-                const qCount = trackFilteredQs.length;
-                const visualCount = trackFilteredQs.filter(hasQuestionVisualMedia).length;
-                const pyqCount = trackFilteredQs.filter(
-                  (q) => getQuestionPyqInfo(q).askedPreviously
-                ).length;
-
                 return (
                   <article
-                    key={track.id}
-                    className="bg-white rounded-2xl border border-[#CED0D4] hover:border-[#167C73] p-5 sm:p-6 flex flex-col justify-between transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
+                    key={`${group.subject}::${group.unitName}`}
+                    className="bg-white rounded-2xl border border-[#CED0D4] p-5 sm:p-6 shadow-[0_1px_2px_rgba(0,0,0,0.06)]"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-3 text-xs text-[#65676B] mb-2">
-                        <span className="font-semibold text-[#167C73]">{track.code}</span>
-                        <span>{track.branch}</span>
-                      </div>
-
-                      <h2 className="font-display font-bold text-lg text-[#1C1E21] mb-1.5">
-                        {track.name}
-                      </h2>
-                      <p className="text-sm text-[#65676B] leading-relaxed mb-4">
-                        {track.description}
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#65676B] mb-5 tabular-nums">
-                        <span className="inline-flex items-center gap-1 font-medium text-[#1C1E21]">
-                          <Clock className="w-3.5 h-3.5 text-[#167C73]" aria-hidden="true" />
-                          {track.durationMinutes} min
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[#E4E6EB]">
+                      <div className="min-w-0">
+                        <span className="text-[11px] font-bold text-[#167C73] uppercase tracking-wide">
+                          {group.subject}
                         </span>
-                        <span aria-hidden="true">·</span>
-                        <span>{qCount} Questions</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{track.markingScheme.label}</span>
-                        {pyqCount > 0 && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span>{pyqCount} PYQ</span>
-                          </>
-                        )}
-                        {visualCount > 0 && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="font-semibold text-[#167C73]">
-                              {visualCount} with diagrams
-                            </span>
-                          </>
-                        )}
+                        <h2 className="font-display font-bold text-lg text-[#1C1E21]">
+                          {group.unitName}
+                        </h2>
                       </div>
+                      <span className="text-xs font-semibold text-[#65676B] tabular-nums whitespace-nowrap">
+                        {groupQuestionsCount} Question{groupQuestionsCount === 1 ? '' : 's'} ·{' '}
+                        {group.tracks.length} Test{group.tracks.length === 1 ? '' : 's'}
+                      </span>
                     </div>
 
-                    <div className="flex items-center gap-2.5 pt-4 border-t border-[#E4E6EB]">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          hasActiveAcademicFilter
-                            ? onStartCustomFilteredTest(
-                                `${track.name} (${customFilterLabel})`,
-                                track.branch,
-                                trackFilteredQs,
-                                selectedMode
-                              )
-                            : onStartExam(track, selectedMode)
-                        }
-                        disabled={qCount === 0}
-                        className="flex-1 py-2.5 px-4 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] disabled:opacity-50 text-white text-sm font-semibold inline-flex items-center justify-between transition-colors whitespace-nowrap"
-                      >
-                        <span>
-                          {selectedMode === 'exam' ? 'Start Mock Test' : 'Start Practice'}
-                        </span>
-                        <ArrowRight className="w-4 h-4 shrink-0" />
-                      </button>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+                      {group.tracks.map((track) => {
+                        const trackFilteredQs = filteredPoolQuestions.filter((q) =>
+                          questionMatchesTrack(q, track)
+                        );
+                        const qCount = trackFilteredQs.length;
+                        const visualCount = trackFilteredQs.filter(hasQuestionVisualMedia).length;
+                        const testTitle = track.setNumber ? `Test ${track.setNumber}` : track.name;
+                        return (
+                          <div
+                            key={track.id}
+                            className="rounded-xl border border-[#CED0D4] bg-[#F7F8FA] hover:border-[#167C73] p-3.5 flex flex-col justify-between gap-3 transition-colors"
+                          >
+                            <div>
+                              <div className="flex items-center justify-between gap-2 mb-1">
+                                <h3 className="font-display font-bold text-sm text-[#1C1E21]">
+                                  {testTitle}
+                                </h3>
+                                <span className="text-xs font-semibold text-[#167C73] tabular-nums">
+                                  {qCount} Q{qCount === 1 ? '' : 's'}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[#65676B] tabular-nums">
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock className="w-3 h-3 text-[#167C73]" aria-hidden="true" />
+                                  {track.durationMinutes} min
+                                </span>
+                                <span aria-hidden="true">·</span>
+                                <span>{track.markingScheme.label}</span>
+                                {visualCount > 0 && (
+                                  <>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{visualCount} diagram{visualCount === 1 ? '' : 's'}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                hasActiveAcademicFilter
+                                  ? onStartCustomFilteredTest(
+                                      `${track.name} (${customFilterLabel})`,
+                                      track.branch,
+                                      trackFilteredQs,
+                                      selectedMode
+                                    )
+                                  : onStartExam(track, selectedMode)
+                              }
+                              disabled={qCount === 0}
+                              className="w-full py-2 px-3 rounded-lg bg-[#167C73] hover:bg-[#0F5C54] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center justify-between transition-colors whitespace-nowrap"
+                            >
+                              <span>
+                                {selectedMode === 'exam' ? 'Start Mock' : 'Start Practice'}
+                              </span>
+                              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   </article>
                 );
