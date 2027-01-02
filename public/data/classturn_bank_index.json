@@ -1,9 +1,9 @@
 {
   "schemaVersion": "v3.1_CLASSTURN_SUPREME_PUBLIC",
-  "updatedAt": "2027-01-02T10:40:23+00:00",
+  "updatedAt": "2027-01-02T12:56:10+00:00",
   "totalBooks": 2,
-  "totalQuestions": 2419,
-  "totalUniqueSvgs": 274,
+  "totalQuestions": 2502,
+  "totalUniqueSvgs": 281,
   "books": [
     {
       "subjectId": "SUB_SCH_C10_BIOLOGY",
@@ -23,11 +23,11 @@
         "wrongPenalty": 1,
         "label": "+4 / -1"
       },
-      "totalQuestions": 1135,
-      "totalUnits": 11,
-      "totalTestSets": 62,
-      "totalUniqueSvgs": 119,
-      "blindVerifiedCount": 1135,
+      "totalQuestions": 1218,
+      "totalUnits": 12,
+      "totalTestSets": 67,
+      "totalUniqueSvgs": 126,
+      "blindVerifiedCount": 1218,
       "chapters": [
         {
           "chapterNo": 1,
@@ -215,13 +215,30 @@
           "unitSlug": "electricity",
           "unitName": "Electricity",
           "chapterTitle": "Electricity",
-          "questionCount": 33,
-          "testSetCount": 2,
+          "questionCount": 109,
+          "testSetCount": 6,
           "setCounts": [
             20,
-            13
+            20,
+            20,
+            20,
+            20,
+            9
           ],
-          "svgCount": 4
+          "svgCount": 9
+        },
+        {
+          "chapterNo": 14,
+          "chapterCode": "UNIT_magnetic-effects-of-electric-current",
+          "unitSlug": "magnetic-effects-of-electric-current",
+          "unitName": "Magnetic Effects of Electric Current",
+          "chapterTitle": "Magnetic Effects of Electric Current",
+          "questionCount": 7,
+          "testSetCount": 1,
+          "setCounts": [
+            7
+          ],
+          "svgCount": 2
         }
       ],
       "dataUrl": "./data/books/SUB_SCH_C10_BIOLOGY.json",
